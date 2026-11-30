@@ -1,35 +1,32 @@
-# Tower: one-thumb workout logger
+# Tower
 
-Live: https://vinzy0.github.io/workout-tower/
+Tower is an installable web app for logging home-gym sets with one thumb and earning a tower block each week you hit your workout goal.
 
-Android app: https://github.com/Vinzy0/workout-tower/releases/download/apk/Tower.apk (rebuilt on every push)
+[Try the web app](https://vinzy0.github.io/workout-tower/) · [Get the Android debug APK](https://github.com/Vinzy0/workout-tower/releases/tag/apk)
 
-A PWA for logging home-gym workouts with scroll wheels (no typing) and a streak "tower":
-one block per week you hit your goal.
+**Solo project.** Vince designed the app, built the logging flow and streak tower, and set up Android packaging and CI.
 
-## Run
+**Stack.** React, TypeScript, Vite, Dexie (IndexedDB), and Capacitor. GitHub Actions deploys the web app to GitHub Pages and builds the Android APK from `main`.
 
-```powershell
-npm install
+## Run locally
+
+With Node.js 24 LTS, run these commands from the repo root and open the local URL Vite prints.
+
+```sh
+npm ci
 npm run dev
 ```
 
-```powershell
-npm test
-```
+Run `npm test` to check the tower, stats, and data merge logic.
 
-Every push to `main` tests, builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
+## Key decisions
 
-## Layout
+- **One-thumb logging.** Weight and rep wheels reuse the exercise's last logged values when available, so repeating a set takes fewer inputs.
+- **Local-first storage.** Dexie saves drafts and finished workouts on the device. Google Drive sync is optional and available on the web when configured.
+- **A tower derived from workout history.** Finished sessions and goal changes are enough to rebuild the streak, including shields, cracks, and past towers.
 
-- `src/core/`: pure logic. `tower.ts` derives the whole tower (streak, shields, cracks, collapses)
-  from finished sessions; it is never stored. Tests in `tower.test.ts`.
-- `src/platform/`: everything platform-specific (storage, auth, haptics, share). See `NATIVE_MIGRATION.md`.
-- `src/sync.ts`: Google Drive appDataFolder sync. See `GOOGLE_SETUP.md`.
-- `src/screens/`: Home (tower), Workout, Presets, PresetEditor, Settings, PastTowers.
+The [study notes](docs/STUDY_NOTES.md) trace the code. See also the [Pastel Blocks design guide](DESIGN.md), [Google Drive setup](GOOGLE_SETUP.md), and [Android build guide](NATIVE_MIGRATION.md).
 
-## Design
+## What the AI got wrong
 
-Follows `DESIGN.md` (Pastel Blocks). One intentional exception: the tower's material tiers
-(wood, stone, iron, gold, diamond) use textured, non-pastel colors and a solid "depth" face,
-because the spec asks the tower to feel like a game. They are game art, not UI chrome.
+TODO for Vince. Add a verified example with the original mistake and the fix.
