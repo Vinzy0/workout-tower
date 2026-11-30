@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-labelledby="t d">
+  <title id="t">One thumb. One more block.</title>
+  <desc id="d">Tower is a one-thumb home-gym logger that adds a block to your tower each week you hit your workout goal. The tower is illustrative.</desc>
+  <rect width="1280" height="360" rx="24" fill="#141417"/>
+  <g font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif">
+    <text x="58" y="122" fill="#ECEBE8" font-size="62" font-weight="600" letter-spacing="-2">One thumb.</text>
+    <text x="58" y="190" fill="#C3DDBF" font-size="62" font-weight="600" letter-spacing="-2">One more block.</text>
+    <text x="61" y="242" fill="#CFCFCB" font-size="22">Log sets with one thumb. Hit your week, grow the tower.</text>
+    <path d="M61 272H650" stroke="#2A2A2E"/>
+    <text x="61" y="308" fill="#9A9A9A" font-size="17" xml:space="preserve">React + Capacitor<tspan fill="#C3DDBF">   ·   </tspan>Web app + Android APK<tspan fill="#C3DDBF">   ·   </tspan>Solo build</text>
+    <g transform="translate(760 43)">
+      <rect width="460" height="274" rx="18" fill="#1C1C20"/>
+      <text x="24" y="38" fill="#9A9A9A" font-size="14">One block per goal week</text>
+      <path d="M110 244H350" stroke="#3A3A40" stroke-width="2" stroke-linecap="round"/>
+      <g fill="#C3DDBF">
+        <rect x="140" y="206" width="180" height="34" rx="10"/>
+        <rect x="150" y="168" width="164" height="34" rx="10"/>
+        <rect x="144" y="130" width="168" height="34" rx="10"/>
+        <rect x="156" y="92" width="152" height="34" rx="10"/>
+      </g>
+      <rect x="162" y="54" width="140" height="34" rx="10" fill="#EEDC9A"/>
+      <text x="232" y="76" fill="#1A1A1A" font-size="13" font-weight="600" text-anchor="middle">this week</text>
+      <g fill="#1A1A1A" opacity=".35"><circle cx="160" cy="223" r="3"/><circle cx="170" cy="185" r="3"/><circle cx="164" cy="147" r="3"/><circle cx="176" cy="109" r="3"/></g>
+    </g>
+  </g>
+</svg>

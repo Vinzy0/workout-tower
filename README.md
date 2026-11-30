@@ -1,5 +1,7 @@
 # Tower
 
+<img src="docs/banner.svg" width="100%" alt="Tower is a one-thumb home-gym logger that adds a block to your tower each week you hit your workout goal.">
+
 Tower is an installable web app for logging home-gym sets with one thumb and earning a tower block each week you hit your workout goal.
 
 [Try the web app](https://vinzy0.github.io/workout-tower/) · [Get the Android debug APK](https://github.com/Vinzy0/workout-tower/releases/tag/apk)
