@@ -4,7 +4,7 @@ Tower is an installable web app for logging home-gym sets with one thumb and ear
 
 [Try the web app](https://vinzy0.github.io/workout-tower/) · [Get the Android debug APK](https://github.com/Vinzy0/workout-tower/releases/tag/apk)
 
-**Solo project.** Vince designed the app, built the logging flow and streak tower, and set up Android packaging and CI.
+I designed and built this solo: the logging flow, the streak tower, and Android packaging and CI.
 
 **Stack.** React, TypeScript, Vite, Dexie (IndexedDB), and Capacitor. GitHub Actions deploys the web app to GitHub Pages and builds the Android APK from `main`.
 
