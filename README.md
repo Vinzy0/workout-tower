@@ -25,8 +25,4 @@ Run `npm test` to check the tower, stats, and data merge logic.
 - **Local-first storage.** Dexie saves drafts and finished workouts on the device. Google Drive sync is optional and available on the web when configured.
 - **A tower derived from workout history.** Finished sessions and goal changes are enough to rebuild the streak, including shields, cracks, and past towers.
 
-The [study notes](docs/STUDY_NOTES.md) trace the code. See also the [Pastel Blocks design guide](DESIGN.md), [Google Drive setup](GOOGLE_SETUP.md), and [Android build guide](NATIVE_MIGRATION.md).
-
-## What the AI got wrong
-
-TODO for Vince. Add a verified example with the original mistake and the fix.
+See also the [Pastel Blocks design guide](DESIGN.md), [Google Drive setup](GOOGLE_SETUP.md), and [Android build guide](NATIVE_MIGRATION.md).
