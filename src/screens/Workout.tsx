@@ -133,7 +133,7 @@ export function Workout() {
         </button>
         <button
           onClick={() => {
-            toast('Saved. Resume from Start workout.')
+            toast('Draft saved. Resume from your tower.')
             nav('/')
           }}
           className="h-9 w-full text-sm font-semibold text-muted"

@@ -51,11 +51,12 @@ export function nextSet(sessions: Session[], ex: Exercise, entry: Entry): SetEnt
   return last?.[i] ?? entry.sets.at(-1) ?? { weight: ex.defaultWeight, reps: ex.defaultReps }
 }
 
-/** Starts a session from a preset. Wheels start at last session's values, else preset defaults. */
-export async function startSession(presetId: string): Promise<string> {
+/** Starts a session from a preset, or returns null if replacing a draft was declined. */
+export async function startSession(presetId: string, confirmDiscard: () => Promise<boolean>): Promise<string | null> {
   const draft = await storage.getDraft()
   if (draft) {
     if (draft.presetId === presetId) return draft.id
+    if (!(await confirmDiscard())) return null
     await storage.deleteSession(draft.id)
   }
   const preset = await storage.getPreset(presetId)
