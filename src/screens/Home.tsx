@@ -3,7 +3,7 @@ import { Check, Flag, PencilSimple, Plus, ShieldCheck } from '@phosphor-icons/re
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
-import { Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { ExTile } from '../components/ExerciseIcon'
 import { Sheet } from '../components/Sheet'
@@ -48,9 +48,15 @@ export function Home() {
   const lastDone = (presetId: string) => finished.findLast((s) => s.presetId === presetId)?.date
 
   const start = async (presetId: string) => {
-    if (draft && draft.presetId !== presetId && !(await ask('Discard your unfinished workout and start this one?', 'Discard'))) return
+    const id = await startSession(presetId, () => ask('Discard your unfinished workout and start this one?', 'Discard'))
+    if (!id) return
     haptics.tap()
-    nav(`/workout/${await startSession(presetId)}`)
+    nav(`/workout/${id}`)
+  }
+
+  const openLibrary = () => {
+    haptics.tap()
+    setStartOpen(true)
   }
 
   return (
@@ -89,27 +95,24 @@ export function Home() {
       <TowerView tower={tower} fx={fx} />
 
       <div className="px-[18px] pt-3">
-        <button
-          onClick={() => {
-            haptics.tap()
-            setStartOpen(true)
-          }}
-          className="btn-primary chunky h-16 w-full text-lg"
-        >
-          {draft ? 'Resume workout' : 'Start workout'}
-        </button>
+        {draft ? (
+          <>
+            <Link to={`/workout/${draft.id}`} onClick={() => haptics.tap()} className="btn-primary chunky grid h-16 w-full place-items-center text-lg">
+              Resume workout
+            </Link>
+            <button type="button" onClick={openLibrary} className="press h-11 w-full rounded-xl text-sm font-bold text-muted">
+              Workout library
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={openLibrary} className="btn-primary chunky h-16 w-full text-lg">
+            Start workout
+          </button>
+        )}
       </div>
 
-      <Sheet open={startOpen} onClose={() => setStartOpen(false)} title="Start workout">
+      <Sheet open={startOpen} onClose={() => setStartOpen(false)} title={draft ? 'Workout library' : 'Start workout'}>
         <div className="stagger min-h-0 space-y-2 overflow-y-auto pb-2">
-          {draft && (
-            <button onClick={() => nav(`/workout/${draft.id}`)} className="chunky w-full rounded-[18px] bg-attention [--lip:#d9be55] p-4 text-left text-on-pastel">
-              <div className="font-display text-lg font-black">Resume {presets.find((p) => p.id === draft.presetId)?.name ?? 'workout'}</div>
-              <div className="text-sm font-semibold opacity-80">
-                {draft.entries.filter((e) => e.done).length} of {draft.entries.length} exercises done
-              </div>
-            </button>
-          )}
           {presets.map((p) => {
             const t = lastDone(p.id)
             const names = p.exerciseIds.map((id) => exById.get(id)?.name).filter(Boolean)
