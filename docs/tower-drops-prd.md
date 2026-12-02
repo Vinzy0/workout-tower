@@ -707,8 +707,8 @@ No AI and no server. External touchpoints:
 - [x] Season recap screen (first open of a new season, also in Profile): drops cleared, total sets, PRs, most and least trained muscle; v3 adds best pull and world reached; Share as text
 
 **Sprint 11: Form videos and easier versions** (depends on 1)
-- [ ] Find and verify a MuscleWiki URL for all 50 pool exercises; YouTube fallback where none
-- [ ] "How to" link and easier line on cards and the workout screen
+- [x] Find and verify a MuscleWiki URL for all 50 pool exercises; YouTube fallback where none
+- [x] "How to" link and easier line on cards and the workout screen
 
 **Sprint 12: Monthly progress photo** (depends on 5)
 - [ ] Home monthly tile, camera capture, `progress-YYYY-MM` storage
@@ -873,3 +873,5 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 10: The recap uses one sage tile for drops cleared and five neutral tiles in a single scrolling column to stay within the three-pastel limit.
 - Sprint 10: First open includes resuming the app. A device-local marker keyed by the rollover's start week opens the immediately preceding recap once. Profile links to the most recently completed season.
 - Sprint 10: Share uses plain text via Web Share when available and saves a `.txt` file through `platform/share.ts` on platforms without Web Share.
+- Sprint 11: Match MuscleWiki pages by movement and equipment when titles differ. Face pull links to the half-kneeling rope demonstration for the fixed high pulley. The three YouTube fallbacks use form URL encoding (spaces become `+`).
+- Sprint 11: The physical Android phone check is pending to confirm that the link opens with a way back to the workout. Add `@capacitor/browser` only if the APK WebView traps the user.

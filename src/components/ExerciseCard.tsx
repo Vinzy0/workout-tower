@@ -1,3 +1,4 @@
+import { ArrowSquareOut } from '@phosphor-icons/react'
 import { groupColor, groupOf, libraryExercise } from '../core/library'
 import { recentSets, targetFor } from '../core/progression'
 import type { Exercise, Session, SetEntry, Unit } from '../core/types'
@@ -51,8 +52,24 @@ export function ExerciseCard({ id, ex, sessions, unit, sets }: {
         {choices && (
           <p className="font-extrabold text-text">Target: {targetText(choices[0])} <span className="font-semibold text-muted">or</span> {targetText(choices[1])}</p>
         )}
-        {sets !== undefined && lib?.easier && <p className="text-xs">Easier: {lib.easier}</p>}
       </div>
+      {(lib?.easier || lib?.video) && (
+        <div className="flex flex-wrap items-center gap-x-3 text-xs font-semibold">
+          {lib.easier && <p className="text-muted">Easier: {lib.easier}</p>}
+          {lib.video && (
+            <a
+              href={lib.video}
+              target="_blank"
+              rel="noopener"
+              aria-label={`How to do ${lib.name} (opens in a new tab)`}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex min-h-8 items-center gap-1 rounded-sm text-text underline underline-offset-[3px] hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-95"
+            >
+              How to <ArrowSquareOut size={18} aria-hidden="true" />
+            </a>
+          )}
+        </div>
+      )}
     </div>
   )
 }

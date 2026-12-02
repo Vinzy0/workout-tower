@@ -52,6 +52,14 @@ describe('LIBRARY', () => {
     expect(LIBRARY.filter((l) => l.pool && !l.easier)).toEqual([])
   })
 
+  it('has a MuscleWiki exercise page or an exact YouTube form search for every pool exercise', () => {
+    for (const { name, video } of LIBRARY.filter((l) => l.pool)) {
+      const query = new URLSearchParams({ search_query: `${name} form` })
+      const fallback = `https://www.youtube.com/results?${query}`
+      expect(video === fallback || /^https:\/\/musclewiki\.com\/exercise\/[a-z0-9-]+$/.test(video ?? ''), name).toBe(true)
+    }
+  })
+
   it('labels and colors by muscle, custom exercises gray', () => {
     expect(groupOf('lib-pike-push-up')).toBe('Shoulders')
     expect(groupOf('lib-dips')).toBe('Triceps')
