@@ -5,7 +5,7 @@ Builders and reviewers: Claude Opus 5.5 for sprints 1-5; from Sprint 6, GPT-6.2 
 | Sprint | Builder | Reviewer | Commit | Notes |
 |---|---|---|---|---|
 | 1 Library and muscles | Opus 5.5 | n/a | 3503884 | 50-item pool, gear checklist; decisions logged |
-| 2 Drop engine | Opus 5.5 | GPT-6.2 Sol | c216823, 1233bbe | Review: wildcard replay bug fixed via Drop.wild. Grind lands on Mon/Wed/Fri/Sun (PRD contradiction, needs Vince's call) |
+| 2 Drop engine | Opus 5.5 | GPT-6.2 Sol | c216823, 1233bbe | Review: wildcard replay bug fixed via Drop.wild. Grind adjacency question resolved by Vince's schedule change (53bdb09) |
 | 3 Drop storage and sync | Opus 5.5 | n/a | 6e0f616 | Dexie v3, dump v2, dropSeed; cascade/seed untested (needs IndexedDB) |
 | 4 Modes and tower blocks | Opus 5.5 | n/a | c9f2e27 | Mode picker, migration, materialForWeek, Chill nudge; goalAt tie-break fixed |
 | 5 Drop UI | Opus 5.5 | n/a | fada630 | Crate reveal, Focus sheet, cleared/partial. Cleared uses performed() rule (needs Vince's look) |
@@ -22,6 +22,7 @@ Builders and reviewers: Claude Opus 5.5 for sprints 1-5; from Sprint 6, GPT-6.2 
 | 16 Collection and modes | Gemini 4 Neon (2 runs; 1 stalled) | n/a | b550942 | Collection, Endless Climb, Boss Rush (rare-floor luck roll), recap best pull/world; browser check deferred to Sprint 18 |
 | 17 Worlds 2 to 7, twists, elite cycle | GPT-6.2 Sol (Ivana) | n/a | 31f8a2a | 6 enemies + boss overlays, trait lines, elite II/III naming |
 | Schedule change | GPT-6.2 Sol (Ivana) | n/a | 53bdb09 | Vince: drop days may be back to back, max 6 a week |
+| 18 Polish and QA | GPT-6.2 Sol (Ivana) | n/a | 77f872b | 15 web demo steps pass (2 fixed), one primary button on Done, reduced-motion pass, README; phone-only checks below |
 
 ## Phone-only checks for Vince
 
