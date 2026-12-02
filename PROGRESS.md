@@ -10,3 +10,4 @@ Builders and reviewers: Claude Opus 5.5 for sprints 1-5; from Sprint 6, GPT-6.2 
 | 4 Modes and tower blocks | Opus 5.5 | n/a | c9f2e27 | Mode picker, migration, materialForWeek, Chill nudge; goalAt tie-break fixed |
 | 5 Drop UI | Opus 5.5 | n/a | fada630 | Crate reveal, Focus sheet, cleared/partial. Cleared uses performed() rule (needs Vince's look) |
 | 6 Push yourself | Sol (2x HTTP 400) then Gemini 4 Neon | GPT-6.2 Sol | 2623f6a, 994fa4a | Review: 3 fixes (draft-only autosave, last by id, snapped lb targets); skipped 2-tab race and Done re-derive |
+| 7 Notifications | GPT-6.2 Sol (Ivana) | n/a | 92683af | Plugin 8.3.1, exact alarm permission removed, on-device delivery unverified (phone check) |
