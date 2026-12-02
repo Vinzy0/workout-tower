@@ -18,3 +18,4 @@ Builders and reviewers: Claude Opus 5.5 for sprints 1-5; from Sprint 6, GPT-6.2 
 | 12 Monthly progress photo | GPT-6.2 Sol (Ivana) | n/a | 61d5bdc | Same storage as workout photos (backup yes, Drive no), toast Undo action; native camera is a phone check |
 | 13 Game core | GPT-6.2 Sol (Ivana) | Gemini 4 Neon | e59e531, c04ddad | Skips modelled as partial drops (Vince's call); W1 boss: Chill 0/8 by 12, Steady 7/8 and skips 0/8 by 18. Review: fixed day-0 tired and pre-twist enemy stats |
 | 14 Cards and World 1 art | Sol (Personal, HTTP 400) then Gemini 4 Neon | n/a | aa1d0c1 | Card, Sprite renderer, World 1 art, pixel crate; enemy Lv = global stage |
+| 15 Team tab, pulls and battles | Gemini 4 Neon (3 runs; 2 stalled waiting on background jobs) | n/a | 98bd86d | Pull card, /team, swap/reorder, playback, loss reason + Train it now. QA note: Done shows Train it now + photo tile together (Sprint 18 polish) |
