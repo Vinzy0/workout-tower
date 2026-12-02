@@ -16,4 +16,4 @@ Builders and reviewers: Claude Opus 5.5 for sprints 1-5; from Sprint 6, GPT-6.2 
 | 10 Seasons | GPT-6.2 Sol (Ivana) | n/a | c052cd0 | Rotation slot-wise avoidance, gear-limited rotations, recap with 'Muscles trained' as 6th stat |
 | 11 Form videos | GPT-6.2 Sol (Ivana) | n/a | a364850 | 47 MuscleWiki verified by builder (orchestrator re-check blocked by Cloudflare), 3 YouTube fallbacks; APK link-out is a phone check |
 | 12 Monthly progress photo | GPT-6.2 Sol (Ivana) | n/a | 61d5bdc | Same storage as workout photos (backup yes, Drive no), toast Undo action; native camera is a phone check |
-| 13 Game core | GPT-6.2 Sol (Ivana) | pending | see log | Skips modelled as partial drops (Vince's call); W1 boss wins: Chill 0/8 by drop 12, balanced Steady 7/8 and each skip scenario 0/8 by drop 18 |
+| 13 Game core | GPT-6.2 Sol (Ivana) | Gemini 4 Neon | e59e531, c04ddad | Skips modelled as partial drops (Vince's call); W1 boss: Chill 0/8 by 12, Steady 7/8 and skips 0/8 by 18. Review: fixed day-0 tired and pre-twist enemy stats |
