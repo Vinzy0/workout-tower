@@ -11,6 +11,7 @@ import { Sheet } from '../components/Sheet'
 import { toast } from '../components/toast'
 import { deriveBag, dropHeadline, dropStatus, focusOptions, nextDropLine, scheduleFor, type DropStatus } from '../core/drops'
 import { goalOf, modeOf } from '../core/muscles'
+import { monthKey } from '../core/progressPhotos'
 import {
   addWeeks,
   chillStreak,
@@ -30,6 +31,7 @@ import { createPreset, daysAgo, discardUnfinished, openDrop, startSession } from
 import { haptics } from '../platform/haptics'
 import { storage } from '../platform/storage'
 import { getDriveState } from '../sync'
+import { MonthlyPhotoTile } from './ProgressPhotos'
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -66,6 +68,7 @@ export function Home() {
   const seed = settings?.dropSeed
   if (!drops || !seed) return null // the seed is created on launch (storage.ensureDropSeed)
   const exById = new Map(exercises.map((e) => [e.id, e]))
+  const month = monthKey(now)
   const { height, shields, cracked, week } = tower
   const lastDone = (presetId: string) => finished.findLast((s) => s.presetId === presetId)?.date
   const clean = chillStreak(tower, goals)
@@ -110,7 +113,7 @@ export function Home() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="safe-top px-[18px] pb-1">
+      <header className="safe-top min-h-0 overflow-y-auto px-[18px] pb-1">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <h1 className="text-[30px] leading-tight">{dropHeadline(status)}</h1>
@@ -126,6 +129,7 @@ export function Home() {
             <Avatar profile={settings?.profile} size={40} />
           </button>
         </div>
+        <MonthlyPhotoTile key={month} month={month} />
         <WeekCard week={week} />
         {nudge && (
           <motion.div
@@ -158,7 +162,7 @@ export function Home() {
 
       <TowerView tower={tower} fx={fx} />
 
-      <div className="px-[18px] pt-3">
+      <div className="shrink-0 px-[18px] pt-3">
         {status.kind === 'open' || status.kind === 'waiting' ? (
           <CrateTile status={status} draft={draft} onOpen={() => (openD ? nav(draft?.dropId === openD.id ? `/workout/${draft.id}` : `/drop/${openD.id}`) : newDrop('scheduled'))} />
         ) : (

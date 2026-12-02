@@ -711,8 +711,8 @@ No AI and no server. External touchpoints:
 - [x] "How to" link and easier line on cards and the workout screen
 
 **Sprint 12: Monthly progress photo** (depends on 5)
-- [ ] Home monthly tile, camera capture, `progress-YYYY-MM` storage
-- [ ] Profile grid, compare view, delete with undo
+- [x] Home monthly tile, camera capture, `progress-YYYY-MM` storage
+- [x] Profile grid, compare view, delete with undo
 
 ### v3: The card game
 
@@ -875,3 +875,8 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 10: Share uses plain text via Web Share when available and saves a `.txt` file through `platform/share.ts` on platforms without Web Share.
 - Sprint 11: Match MuscleWiki pages by movement and equipment when titles differ. Face pull links to the half-kneeling rope demonstration for the fixed high pulley. The three YouTube fallbacks use form URL encoding (spaces become `+`).
 - Sprint 11: The physical Android phone check is pending to confirm that the link opens with a way back to the workout. Add `@capacitor/browser` only if the APK WebView traps the user.
+- Sprint 12 (orchestrator): Monthly photos reuse `platform/camera.ts` unchanged and use the workout photo tables and local Tower backups. Drive sync excludes them. Deleting in Profile removes the app copy and leaves any native gallery copy in place.
+- Sprint 12 (orchestrator): The existing toast accepts an optional action with a label and callback. Calls with just a message and optional duration keep their existing behavior.
+- Sprint 12: Home checks the local calendar month on open and resume. The prompt stays available until a photo exists or the user skips. Skips are keyed by month in the device-local `kv` table as `progressPhotoSkipped:YYYY-MM`.
+- Sprint 12: The monthly prompt sits above the neutral week card. It can appear alongside the Chill nudge and drop crate within the three-tile limit. On short screens the header can scroll so the drop action stays reachable.
+- Sprint 12: One selected month offers a detail view and a second selection opens comparison, earlier month on the left. The current month can be retaken from either view and is replaced under the same ID.

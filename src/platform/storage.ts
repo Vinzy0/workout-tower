@@ -3,12 +3,13 @@
 import Dexie, { type Table } from 'dexie'
 import { finishDrop } from '../core/drops'
 import { mergeDumps } from '../core/merge'
+import { PROGRESS_PHOTO_PREFIX } from '../core/progressPhotos'
 import { workoutProgress } from '../core/progression'
 import { goalAt, nextMonday } from '../core/tower'
 import type { DataDump, Drop, Exercise, GoalChange, Preset, Session, Settings } from '../core/types'
 
 type Kv = { id: string; value: unknown }
-type Photo = { id: string; data: string } // id = session id, data = JPEG data URL
+type Photo = { id: string; data: string } // session ID or progress month ID, with a JPEG data URL
 
 class Db extends Dexie {
   exercises!: Table<Exercise, string>
@@ -17,8 +18,8 @@ class Db extends Dexie {
   goals!: Table<GoalChange, string>
   settings!: Table<Settings, string>
   kv!: Table<Kv, string> // device-local state that is never synced (sync status, last-seen tower)
-  photos!: Table<Photo, string> // workout photos, device-only (too big for the Drive JSON)
-  thumbs!: Table<Photo, string> // small square versions for the calendar
+  photos!: Table<Photo, string> // device-only (too big for the Drive JSON)
+  thumbs!: Table<Photo, string> // small square versions for the calendar and progress grid
   drops!: Table<Drop, string>
 
   constructor() {
@@ -100,15 +101,23 @@ export const storage = {
   putDrop: (d: Drop) => db.drops.put({ ...d, updatedAt: now() }),
   deleteDrop: (id: string) => db.drops.update(id, { deleted: true, updatedAt: now() }),
 
-  // Workout photos (one per session)
+  // Workout and progress photos (one per session or month)
   getPhoto: async (id: string) => (await db.photos.get(id))?.data,
   listThumbs: async () => new Map((await db.thumbs.toArray()).map((t) => [t.id, t.data])),
-  putPhoto: (id: string, full: string, thumb: string) =>
+  listProgressThumbs: async () =>
+    new Map((await db.thumbs.where('id').startsWith(PROGRESS_PHOTO_PREFIX).toArray()).map((t) => [t.id, t.data])),
+  putPhoto: (id: string, full: string, thumb: string, { replace = true } = {}) =>
     db.transaction('rw', db.photos, db.thumbs, async () => {
+      if (!replace && (await db.photos.get(id))) return
       await db.photos.put({ id, data: full })
       await db.thumbs.put({ id, data: thumb })
     }),
-  deletePhoto: (id: string) => Promise.all([db.photos.delete(id), db.thumbs.delete(id)]),
+  deletePhoto: (id: string) =>
+    db.transaction('rw', db.photos, db.thumbs, async () => {
+      const [photo, thumb] = await Promise.all([db.photos.get(id), db.thumbs.get(id)])
+      await Promise.all([db.photos.delete(id), db.thumbs.delete(id)])
+      if (photo && thumb) return { full: photo.data, thumb: thumb.data }
+    }),
   listPhotos: () => db.photos.toArray(),
   hasPhoto: async (id: string) => !!(await db.thumbs.get(id)),
 

@@ -18,6 +18,7 @@ import { sound } from '../platform/sound'
 import { storage } from '../platform/storage'
 import { widget } from '../platform/widget'
 import { DriveSection } from './DriveSection'
+import { ProgressPhotos } from './ProgressPhotos'
 import { useCurrentSeason } from './useCurrentSeason'
 
 /** All settings, shown inline on the Profile page (one tap from the Tower). */
@@ -31,6 +32,7 @@ export function SettingsSections() {
 
   return (
     <div className="space-y-6">
+      <ProgressPhotos />
       <SeasonSection settings={settings} />
       <Section title="Mode" hint={`${MODE_NOTE[modeOf(next)]}.${next !== cur ? ' Starts Monday.' : ''}`}>
         <Segmented options={MODES} value={modeOf(next)} format={(m) => MODE_LABEL[m]} onChange={(m) => goalOf(m) !== next && storage.setGoal(goalOf(m))} />
