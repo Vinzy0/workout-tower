@@ -20,3 +20,5 @@ Builders and reviewers: Claude Opus 5.5 for sprints 1-5; from Sprint 6, GPT-6.2 
 | 14 Cards and World 1 art | Sol (Personal, HTTP 400) then Gemini 4 Neon | n/a | aa1d0c1 | Card, Sprite renderer, World 1 art, pixel crate; enemy Lv = global stage |
 | 15 Team tab, pulls and battles | Gemini 4 Neon (3 runs; 2 stalled waiting on background jobs) | n/a | 98bd86d | Pull card, /team, swap/reorder, playback, loss reason + Train it now. QA note: Done shows Train it now + photo tile together (Sprint 18 polish) |
 | 16 Collection and modes | Gemini 4 Neon (2 runs; 1 stalled) | n/a | b550942 | Collection, Endless Climb, Boss Rush (rare-floor luck roll), recap best pull/world; browser check deferred to Sprint 18 |
+| 17 Worlds 2 to 7, twists, elite cycle | GPT-6.2 Sol (Ivana) | n/a | 31f8a2a | 6 enemies + boss overlays, trait lines, elite II/III naming |
+| Schedule change | GPT-6.2 Sol (Ivana) | n/a | 53bdb09 | Vince: drop days may be back to back, max 6 a week |
