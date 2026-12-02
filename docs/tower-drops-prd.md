@@ -880,3 +880,8 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 12: Home checks the local calendar month on open and resume. The prompt stays available until a photo exists or the user skips. Skips are keyed by month in the device-local `kv` table as `progressPhotoSkipped:YYYY-MM`.
 - Sprint 12: The monthly prompt sits above the neutral week card. It can appear alongside the Chill nudge and drop crate within the three-tile limit. On short screens the header can scroll so the drop action stays reachable.
 - Sprint 12: One selected month offers a detail view and a second selection opens comparison, earlier month on the left. The current month can be retaken from either view and is replaced under the same ID.
+- Sprint 13 (orchestrator): Shieldbearer Guard and Hammerguard Stun are added to the tank's normal attack, matching the Appendix A model used for the balance targets. Ethereal halves that attack, while Guard and Stun count as skills.
+- Sprint 13 (orchestrator): The Swordsman's every-third-turn double hit is a skill. Both hits deal full damage against Ethereal enemies.
+- Sprint 13: Replay uses the current team settings with the cards owned at each clear. Tied default scores favor the most recent pull as in Appendix A, and tied loss reasons favor Tank or Fighter.
+- Sprint 13: A victory lap grants a second pull of the same drop rarity and muscles using `dropId + '|bonus'` as its ID for both seed suffixes. Show the boss gate once the boss is the current stage and the next season has opened.
+- Sprint 13: Battle history keeps the loss text and role level from the attempt. Its Focus suggestion uses the bag and gear at the time the history is viewed.

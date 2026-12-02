@@ -1,0 +1,156 @@
+import { deriveBag, focusOptions, seasonOf, SEASON_WEEKS } from '../core/drops'
+import { MUSCLE_ROLE } from '../core/muscles'
+import { pick, rng } from '../core/rng'
+import { addWeeks } from '../core/tower'
+import type { Drop, Muscle, Rarity, Role, Settings } from '../core/types'
+import { BOSS_STAGE, CARD, DEFAULT_ORDER, RARITY_MULT, ROLE_STATS } from './balance'
+import { enemyFor, simulate, type BattleResult, type CombatCard, type Enemy } from './battle'
+import { CARDS, STARTERS, type Card } from './cards'
+
+type OwnedCard = Card & { stars: number; era: number }
+export type TeamCard = OwnedCard & CombatCard & { level: number; tired: boolean }
+export type Pull = { dropId: string; extra: boolean; card: OwnedCard; isNew: boolean; bonusLevel: boolean }
+type LossReason = { role: Role; level: number; message: string; muscles: readonly Muscle[]; trainMuscle?: Muscle }
+type CampaignBattle = {
+  dropId: string; at: number; world: number; stage: number; lineup: TeamCard[]
+  enemy: Enemy; crit: boolean; result: BattleResult; lossReason?: LossReason
+}
+
+type GameSettings = Pick<Settings, 'team' | 'dropSeed' | 'gear'>
+const DAY_MS = 24 * 60 * 60 * 1000
+const eraMult = (era: number) => 1 + CARD.eraStep * (era - 1)
+const starMult = (stars: number) => 1 + CARD.starStep * (stars - 1)
+const score = (card: OwnedCard) => RARITY_MULT[card.rarity] * eraMult(card.era) * starMult(card.stars)
+
+export function pullCard(dropId: string, muscles: readonly Muscle[], rarity: Rarity): Card | undefined {
+  const roles = muscles.map((muscle) => MUSCLE_ROLE[muscle]).filter(Boolean)
+  if (roles.length === 0) return undefined
+  const role = pick(roles, rng(`${dropId}|pull`))
+  const candidates = CARDS.filter((card) => card.role === role && card.rarity === rarity)
+  return pick(candidates, rng(`${dropId}|style`))
+}
+
+const LOSS_TRAINING = {
+  tank: { name: 'Tank', area: 'Core and back', muscles: ['core', 'back'] },
+  healer: { name: 'Healer', area: 'Legs', muscles: ['quads', 'hams'] },
+  fighter: { name: 'Fighter', area: 'Arms', muscles: ['biceps', 'triceps'] },
+  mage: { name: 'Mage', area: 'Chest and shoulders', muscles: ['chest', 'shoulders'] },
+} as const
+
+function explainLoss(loss: 'team-fell' | 'turn-limit', levels: Record<Role, number>, eligible: readonly Muscle[]): LossReason {
+  const [first, second] = loss === 'team-fell' ? ['tank', 'healer'] as const : ['fighter', 'mage'] as const
+  const role = levels[first] <= levels[second] ? first : second
+  const { name, area, muscles } = LOSS_TRAINING[role]
+  return {
+    role, level: levels[role], message: `Your ${name} is level ${levels[role]}. ${area} are undertrained.`,
+    muscles, trainMuscle: muscles.find((muscle) => eligible.includes(muscle)),
+  }
+}
+
+/** Replays campaign clears against the current team settings, using the cards owned at each clear. */
+export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: number) {
+  const live = drops.filter((drop) => !drop.deleted && drop.openedAt <= now)
+  const cleared = live.flatMap((drop) => drop.partial || drop.clearedAt == null || drop.clearedAt > now
+    ? [] : [{ ...drop, clearedAt: drop.clearedAt }])
+    .sort((a, b) => a.clearedAt - b.clearedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const season = seasonOf(live, now)
+  const opensAt = (world: number) => addWeeks(season.epoch, (world - 1) * SEASON_WEEKS)
+  const levels: Record<Role, number> = { tank: 0, fighter: 0, mage: 0, healer: 0 }
+  const lastTrained: Partial<Record<Role, number>> = {}
+  const owned = new Map<string, OwnedCard>()
+  const defaults = { ...STARTERS } as Record<Role, OwnedCard>
+  for (const role of DEFAULT_ORDER) {
+    const card = { ...STARTERS[role], era: 1, stars: 1 }
+    owned.set(card.id, card)
+    defaults[role] = card
+  }
+  const order = [...new Set([...(settings.team?.order ?? []), ...DEFAULT_ORDER])]
+    .filter((role) => DEFAULT_ORDER.includes(role))
+  const pulls: Pull[] = []
+  const battles: CampaignBattle[] = []
+  let eligible: Muscle[] | undefined
+  let world = 1
+  let stage = 1
+
+  const collect = (drop: Drop, extra = false) => {
+    const card = pullCard(extra ? `${drop.id}|bonus` : drop.id, drop.muscles, drop.rarity)
+    if (!card) return
+    const prior = owned.get(card.id)
+    const bonusLevel = prior?.stars === CARD.maxStars
+    const copy = { ...card, stars: Math.min(CARD.maxStars, (prior?.stars ?? 0) + 1), era: Math.max(world, prior?.era ?? world) }
+    owned.set(card.id, copy)
+    if (bonusLevel) levels[card.role]++
+    if (score(copy) >= score(defaults[card.role])) defaults[card.role] = copy
+    pulls.push({ dropId: drop.id, extra, card: copy, isNew: !prior, bonusLevel })
+  }
+
+  const tiredAt = (at: number) => Object.fromEntries(DEFAULT_ORDER.map((role) => [role,
+    at - (lastTrained[role] ?? -Infinity) >= CARD.tiredDays * DAY_MS,
+  ])) as Record<Role, boolean>
+
+  const teamAt = (at: number) => {
+    const tired = tiredAt(at)
+    const picks = order.map((role) => {
+      const selectedId = settings.team?.picks?.[role]
+      const selected = selectedId ? owned.get(selectedId) : undefined
+      return selected?.role === role ? selected : defaults[role]
+    })
+    const powerFor = (card: OwnedCard) => (CARD.basePower + CARD.powerPerLevel * levels[card.role])
+      * RARITY_MULT[card.rarity] * eraMult(card.era) * starMult(card.stars) * (tired[card.role] ? CARD.tiredMult : 1)
+    const aura = CARD.healerAura * powerFor(picks.find((card) => card.role === 'healer')!)
+    const statsFor = (card: OwnedCard): TeamCard => {
+      const { role } = card
+      const power = powerFor(card)
+      const lean = ROLE_STATS[role]
+      return { ...card, level: levels[role], tired: tired[role], power,
+        atk: lean.atk * power, def: lean.def * power, maxHp: lean.hp * power + aura }
+    }
+    return { lineup: picks.map(statsFor), tired, statsFor }
+  }
+
+  const advanceWorld = (at: number) => {
+    if (stage > BOSS_STAGE && at >= opensAt(world + 1)) {
+      world++
+      stage = 1
+    }
+  }
+
+  for (const drop of cleared) {
+    const at = drop.clearedAt
+    advanceWorld(at)
+    for (const muscle of drop.muscles) {
+      const role = MUSCLE_ROLE[muscle]
+      if (!role) continue
+      levels[role]++
+      lastTrained[role] = at
+    }
+    collect(drop)
+    if (stage > BOSS_STAGE) {
+      collect(drop, true)
+      continue
+    }
+
+    const { lineup } = teamAt(at)
+    const enemy = enemyFor(world, stage)
+    const crit = Boolean(drop.prs?.length)
+    const result = simulate(lineup, enemy, enemy.twist, crit)
+    const battle: CampaignBattle = { dropId: drop.id, at, world, stage, lineup, enemy, crit, result }
+    if (!result.won) {
+      eligible ??= focusOptions(deriveBag(cleared, settings.dropSeed ?? ''), settings.gear)
+      battle.lossReason = explainLoss(result.loss, levels, eligible)
+    }
+    battles.push(battle)
+    if (result.won) stage++
+    advanceWorld(at)
+  }
+
+  advanceWorld(now)
+  const { lineup, tired, statsFor } = teamAt(now)
+  const victoryLap = stage > BOSS_STAGE
+  const bossGate = stage === BOSS_STAGE && now >= opensAt(world + 1)
+  const enemy = victoryLap ? undefined : enemyFor(world, stage)
+  return {
+    owned: [...owned.values()].map(statsFor), levels, tired, lineup, season, world, stage,
+    victoryLap, bossGate, enemy, pulls, battles,
+  }
+}

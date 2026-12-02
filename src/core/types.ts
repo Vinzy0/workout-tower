@@ -56,6 +56,8 @@ export type Picker = 'bottom' | 'side' // where the workout screen's exercise li
 export type Muscle = 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'quads' | 'hams' | 'core'
 export const MUSCLES: Muscle[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hams', 'core']
 
+export type Role = 'fighter' | 'mage' | 'tank' | 'healer'
+
 export type Gear = 'dumbbells' | 'bench' | 'pulldown' | 'pullupBar' | 'dipStation' | 'abWheel'
 export const GEAR: Gear[] = ['dumbbells', 'bench', 'pulldown', 'pullupBar', 'dipStation', 'abWheel']
 
@@ -101,6 +103,9 @@ export type Settings = {
   notifyAt?: string // local HH:MM, defaults to 07:30
   widgetRegistered?: boolean // records the first successful Android widget registration
   chillNudgeHiddenUntil?: number // "Ready for Steady?" tile stays hidden until then (ms)
+  team?: { picks?: Partial<Record<Role, string>>; order?: Role[] }
+  endlessBest?: number
+  bossRush?: Record<number, { beaten: number; at: number }>
   updatedAt: number
 }
 

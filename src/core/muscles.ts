@@ -1,4 +1,9 @@
-import { MODES, type Combo, type Gear, type Mode, type Muscle } from './types'
+import { MODES, type Combo, type Gear, type Mode, type Muscle, type Role } from './types'
+
+export const MUSCLE_ROLE: Readonly<Record<Muscle, Role>> = {
+  biceps: 'fighter', triceps: 'fighter', chest: 'mage', shoulders: 'mage',
+  core: 'tank', back: 'tank', quads: 'healer', hams: 'healer',
+}
 
 // First match wins (PRD 2.7).
 export const COMBOS: readonly { id: Combo; muscles: readonly Muscle[] }[] = [
