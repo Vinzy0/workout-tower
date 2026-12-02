@@ -8,6 +8,9 @@ import { isOpen } from '../core/drops'
 import { COMBO_LABEL, MUSCLE_LABEL } from '../core/muscles'
 import type { Drop, Rarity } from '../core/types'
 import { startDropSession } from '../data'
+import { CRATE_BODY, CRATE_GLOW, CRATE_GOLD, CRATE_LID, CRATE_LIGHT } from '../game/art/crate'
+import { Sprite } from '../game/Sprite'
+import { RARITY_COLOR } from '../game/spritePixels'
 import { haptics } from '../platform/haptics'
 import { sound } from '../platform/sound'
 import { storage } from '../platform/storage'
@@ -21,13 +24,6 @@ const SHAKE_START = 0.35
 const SHAKE_DURATION = 0.3
 const SHAKE_GAP = 0.08
 const SHAKE_COUNT: Record<Rarity, number> = { common: 2, uncommon: 2, rare: 3, epic: 4, legendary: 5 }
-const RARITY_COLOR: Record<Rarity, string> = {
-  common: '#A9ABAF',
-  uncommon: '#8FBF88',
-  rare: '#8DB0E6',
-  epic: '#A996E6',
-  legendary: '#D9BE55',
-}
 
 export function DropReveal() {
   const { id = '' } = useParams()
@@ -202,41 +198,32 @@ function title(d: Drop) {
   return d.kind === 'scheduled' ? "Today's drop" : 'Summoned drop'
 }
 
-/** SVG crate until the v3 sprite renderer. The lid lifts and light leaks out of the seam when cracked. */
+/** The lid lifts and light leaks out of the seam when cracked. */
 function Crate({ cracked, golden, color, pulseDelay }: { cracked: boolean; golden?: boolean; color: string; pulseDelay?: number }) {
-  const palette = golden
-    ? { lip: '#8E6C28', face: RARITY_COLOR.legendary, plank: '#B18D37', lock: '#634A1D', lid: '#EEDC9A' }
-    : { lip: '#8f6c4c', face: '#c9a27e', plank: '#a98463', lock: '#5c4632', lid: '#b88f69' }
+  const body = useMemo(() => [golden ? { ...CRATE_BODY, palette: CRATE_GOLD } : CRATE_BODY], [golden])
+  const lid = useMemo(() => [golden ? { ...CRATE_LID, palette: CRATE_GOLD } : CRATE_LID], [golden])
+  const light = useMemo(() => [{ ...CRATE_LIGHT, palette: { h: color, l: `${color}88` } }], [color])
+  const glow = useMemo(() => [{ ...CRATE_GLOW, palette: { h: color } }], [color])
   return (
-    <svg width="200" height="176" viewBox="0 0 160 140" aria-hidden>
+    <div className="relative" aria-hidden="true">
       {pulseDelay != null && (
-        <motion.g initial={{ opacity: 0 }} animate={{ opacity: [0, 0.45, 0] }} transition={{ delay: pulseDelay, duration: 0.28 }} fill={color}>
-          <rect x="4" y="26" width="152" height="114" rx="15" />
-          <rect y="26" width="160" height="36" rx="13" />
-        </motion.g>
+        <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.45, 0] }} transition={{ delay: pulseDelay, duration: 0.28 }}>
+          <Sprite layers={glow} scale={6} />
+        </motion.div>
       )}
-      <motion.g initial={false} animate={{ opacity: cracked ? 1 : 0 }} transition={{ duration: 0.25 }} fill={color}>
-        <polygon points="40,52 28,10 52,10" opacity=".55" />
-        <polygon points="80,52 70,0 90,0" opacity=".7" />
-        <polygon points="120,52 108,10 132,10" opacity=".55" />
-        <rect x="12" y="46" width="136" height="10" rx="3" />
-      </motion.g>
-      {/* body: face, depth lip, planks, corner straps */}
-      <rect x="10" y="58" width="140" height="80" rx="10" fill={palette.lip} />
-      <rect x="10" y="52" width="140" height="78" rx="10" fill={palette.face} />
-      <path d="M14 78h132M14 104h132" stroke={palette.plank} strokeWidth="3" />
-      <path d="M30 56v72M130 56v72" stroke={palette.lip} strokeWidth="8" strokeLinecap="round" />
-      <rect x="68" y="78" width="24" height="20" rx="4" fill={palette.lock} />
-      <motion.g
+      <Sprite layers={body} scale={6} />
+      <motion.div className="absolute inset-0" initial={false} animate={{ opacity: cracked ? 1 : 0 }} transition={{ duration: 0.25 }}>
+        <Sprite layers={light} scale={6} />
+      </motion.div>
+      <motion.div
+        className="absolute inset-0"
         initial={false}
-        animate={cracked ? { y: -12, rotate: -6 } : { y: 0, rotate: 0 }}
+        animate={cracked ? { y: -18, rotate: -6 } : { y: 0, rotate: 0 }}
         transition={{ type: 'spring', stiffness: 500, damping: 14 }}
-        style={{ transformBox: 'fill-box', transformOrigin: '0% 100%' }}
+        style={{ transformOrigin: '4% 50%' }}
       >
-        <rect x="4" y="34" width="152" height="24" rx="8" fill={palette.lip} />
-        <rect x="4" y="30" width="152" height="24" rx="8" fill={palette.lid} />
-        <path d="M30 32v20M130 32v20" stroke={palette.lip} strokeWidth="8" strokeLinecap="round" />
-      </motion.g>
-    </svg>
+        <Sprite layers={lid} scale={6} />
+      </motion.div>
+    </div>
   )
 }

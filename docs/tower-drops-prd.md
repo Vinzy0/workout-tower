@@ -722,9 +722,9 @@ No AI and no server. External touchpoints:
 - [x] Simulation test reproducing the 2.13 balance targets over 8 seeds (start from Appendix A) (Chill never beats the W1 boss within 12 drops; Steady balanced beats it within 18 drops in at least 7 of 8 seeds; Steady skipping legs, core and back, or arms never does within 18)
 
 **Sprint 14: Cards and World 1 art** (depends on 13)
-- [ ] `Card.tsx` (2.15) for team and enemy cards, rarity frames, tired state
-- [ ] Portrait renderer; 4 role bodies, 8 style layers, 4 legendary portraits
-- [ ] Skeleton, Skeleton King overlay, crate sprite
+- [x] `Card.tsx` (2.15) for team and enemy cards, rarity frames, tired state
+- [x] Portrait renderer; 4 role bodies, 8 style layers, 4 legendary portraits
+- [x] Skeleton, Skeleton King overlay, crate sprite
 
 **Sprint 15: Team tab, pulls and battles** (depends on 14)
 - [ ] Pull card at the end of the crate reveal
@@ -887,3 +887,5 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 13: Battle history keeps the loss text and role level from the attempt. Its Focus suggestion uses the bag and gear at the time the history is viewed.
 - Sprint 13 (Vince): A synthetic drop that deals a skipped muscle is partial under 2.2 rule 4 and gives no pull, role levels, or stage attempt. The Appendix A training and rarity streams still advance as before.
 - Sprint 13: A never-trained role starts its 21-day tired clock at the first cleared drop. With no cleared drops, all roles start fresh.
+- Sprint 14: Enemy cards show global stage `g` in the `Lv` badge (the model has no enemy level); regular enemies use the common `#A9ABAF` 2 px frame and bosses use a 3 px `#D9BE55` frame with a Phosphor crown icon.
+- Sprint 14: Card stats display rounded integers (`Math.round`), and `Card` scales padding and font size with a `@min-[130px]` container query so 4-up phone lineups do not wrap names or numbers. `SKILL_TEXT` in `src/game/cards.ts` and `Card`'s optional `showSkill` prop expose skill copy for Sprint 15's detail sheet.
