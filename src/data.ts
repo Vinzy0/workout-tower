@@ -1,5 +1,5 @@
 // App actions on top of the storage interface. No platform APIs here.
-import { deriveBag, drawDrop, dropSize, finishDrop, isOpen, isoDate } from './core/drops'
+import { deriveBag, drawDrop, dropSize, isOpen, isoDate } from './core/drops'
 import { LIBRARY } from './core/library'
 import { computeTower } from './core/tower'
 import type { Drop, DropKind, Entry, Exercise, Muscle, Preset, Session, SetEntry } from './core/types'
@@ -123,12 +123,8 @@ export async function discardUnfinished() {
 }
 
 /** Finish: the session counts for the tower; a drop session also marks its drop cleared or partial. */
-export async function finishSession(s: Session): Promise<void> {
-  const now = Date.now()
-  const done: Session = { ...s, finished: true, startedAt: s.date, date: now }
-  await storage.putSession(done)
-  const drop = s.dropId ? await storage.getDrop(s.dropId) : undefined
-  if (drop && !drop.deleted) await storage.putDrop(finishDrop(drop, done, now))
+export function finishSession(s: Session) {
+  return storage.putFinishedSession({ ...s, finished: true, startedAt: s.date, date: Date.now() })
 }
 
 export function daysAgo(t: number, now = Date.now()): string {

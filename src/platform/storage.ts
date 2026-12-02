@@ -1,7 +1,9 @@
 // Web storage: IndexedDB via Dexie. Local data is always the source of truth.
 // Capacitor keeps working with this (IndexedDB exists in the WebView); see NATIVE_MIGRATION.md.
 import Dexie, { type Table } from 'dexie'
+import { finishDrop } from '../core/drops'
 import { mergeDumps } from '../core/merge'
+import { workoutProgress } from '../core/progression'
 import { goalAt, nextMonday } from '../core/tower'
 import type { DataDump, Drop, Exercise, GoalChange, Preset, Session, Settings } from '../core/types'
 
@@ -56,6 +58,18 @@ export const storage = {
   listSessions: async () => alive(await db.sessions.orderBy('date').toArray()),
   getSession: (id: string) => db.sessions.get(id),
   putSession: (s: Session) => db.sessions.put({ ...s, updatedAt: now() }),
+  putFinishedSession: (s: Session) =>
+    db.transaction('rw', db.sessions, db.drops, async () => {
+      const current = await storage.getSession(s.id)
+      if (!current || current.deleted || current.finished) return
+      const progress = workoutProgress(s, await storage.listSessions())
+      await storage.putSession(s)
+      const drop = s.dropId ? await storage.getDrop(s.dropId) : undefined
+      if (drop && !drop.deleted) {
+        const prs = progress.filter((p) => p.kind === 'pr').map((p) => p.exerciseId)
+        await storage.putDrop({ ...finishDrop(drop, s, s.date), prs })
+      }
+    }),
   deleteSession: async (id: string) => {
     const s = await db.sessions.get(id)
     await db.sessions.update(id, { deleted: true, updatedAt: now() })

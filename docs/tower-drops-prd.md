@@ -677,9 +677,9 @@ No AI and no server. External touchpoints:
 - [x] Bonus label for scheduled drops past the weekly number
 
 **Sprint 6: Push yourself** (depends on 5)
-- [ ] `core/progression.ts`: `lastBest`, `targetFor`, `isPR` + tests (incl. 1 kg x 156 is not a PR, weight-up after 2 sessions at max, bodyweight, plank)
-- [ ] `ExerciseCard` with last time + target on reveal and workout header
-- [ ] PR chips and confetti on Done; `drop.prs` saved
+- [x] `core/progression.ts`: `lastBest`, `targetFor`, `isPR` + tests (incl. 1 kg x 156 is not a PR, weight-up after 2 sessions at max, bodyweight, plank)
+- [x] `ExerciseCard` with last time + target on reveal and workout header
+- [x] PR chips and confetti on Done; `drop.prs` saved
 
 **Sprint 7: Notifications** (depends on 5)
 - [ ] `platform/notifications.ts` (native + web no-op), install plugin `^8`, `npx cap sync android`
@@ -855,3 +855,6 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 5: Focus sheet offers muscles with a regular slot in the open bags, not on cooldown, with a pool exercise for the owned gear. If none (empty bag, or only the wildcard left) it offers the next bag's muscles.
 - Sprint 5: reveal taps. A tap on the crate cracks it, then bursts it; a tap anywhere else (or during the card flight) skips to the cards. Reduced motion: the crate fades in and the cards fade in 0.7 s later with no taps. Cards show the muscle chip, name, sets x rep range and the easier version.
 - Sprint 5: added Section 3's "game art" and "crate reveal" overrides to `DESIGN.md` (battle playback waits for v3).
+- Sprint 6 (orchestrator): targets and PRs use the exercise's library rep range (`repMin < repMax`); custom exercises and retired `pool: false` items (whose `repMin == repMax`) get no target line and never a PR chip, showing only the "last time" line (or first-time defaults copy). In `lb` mode, `stepSize` is the weight wheel's configured increment converted to kg via `toKg(stepSize, unit)`.
+- Sprint 6: `finishSession` runs inside an atomic `storage.putFinishedSession` transaction so the finished session and `drop.prs` save together and double-taps cannot finish twice; Done derives per-exercise progress with `workoutProgress(s, sessions)` so page reloads keep PR chips and muted lines for both drops and presets.
+- Sprint 6: Done reuses `Confetti` scaled by outcome (baseline 30 pieces with no PR, 56 for a rep PR, 96 larger pieces for a weight PR) and skips confetti and intro spring motion when `prefers-reduced-motion` is active.

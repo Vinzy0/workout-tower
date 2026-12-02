@@ -128,6 +128,7 @@ export const poolFor = (muscle: Muscle, gear: Gear[] = GEAR) =>
 
 // Muscle label and pastel, used on the workout screen's exercise tiles. Custom exercises are gray.
 const byId = new Map(LIBRARY.map((l) => [l.id, l]))
+export const libraryExercise = (exerciseId: string) => byId.get(exerciseId)
 export const groupOf = (exerciseId: string) => {
   const l = byId.get(exerciseId)
   return l ? MUSCLE_LABEL[l.muscle] : 'Custom'

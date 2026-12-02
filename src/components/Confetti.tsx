@@ -1,23 +1,25 @@
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const COLORS = ['#C3DDBF', '#EEDC9A', '#BFD3F0', '#F2CDB2', '#CFC3F0', '#ECEBE8']
 
 /** One burst of pastel confetti falling from the top. */
-export function Confetti({ count = 46 }: { count?: number }) {
+export function Confetti({ count = 46, big = false }: { count?: number; big?: boolean }) {
+  const reduce = useReducedMotion()
   const [pieces] = useState(() =>
     Array.from({ length: count }, (_, i) => ({
       x: Math.random() * 100,
-      drift: (Math.random() - 0.5) * 120,
+      drift: (Math.random() - 0.5) * (big ? 160 : 120),
       spin: (Math.random() - 0.5) * 720,
-      delay: Math.random() * 0.35,
-      dur: 1.6 + Math.random() * 1.2,
-      w: 6 + Math.random() * 6,
+      delay: Math.random() * (big ? 0.5 : 0.35),
+      dur: (big ? 1.9 : 1.6) + Math.random() * 1.2,
+      w: (big ? 8 : 6) + Math.random() * (big ? 8 : 6),
       round: i % 3 === 0,
       color: COLORS[i % COLORS.length],
     })),
   )
+  if (reduce) return null
   return createPortal(
     <div className="pointer-events-none fixed inset-0 z-[70] overflow-hidden" aria-hidden>
       {pieces.map((p, i) => (

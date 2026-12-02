@@ -25,6 +25,7 @@ export function weightValues(step: number, unit: Unit): number[] {
 }
 
 export const REPS = Array.from({ length: 201 }, (_, i) => i)
+export const repUnitOf = (exerciseId: string) => exerciseId === 'lib-plank-reps-seconds' ? 'seconds' : 'reps'
 
 export const fmtNum = (n: number) => String(Math.round(n * 100) / 100)
 

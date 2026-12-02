@@ -1,12 +1,11 @@
 import { X } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { ExTile } from '../components/ExerciseIcon'
+import { ExerciseCard } from '../components/ExerciseCard'
 import { isOpen } from '../core/drops'
-import { LIBRARY } from '../core/library'
-import { MUSCLE_COLOR, MUSCLE_LABEL } from '../core/muscles'
+import { MUSCLE_LABEL } from '../core/muscles'
 import type { Drop } from '../core/types'
 import { startDropSession } from '../data'
 import { haptics } from '../platform/haptics'
@@ -20,13 +19,15 @@ const CARD_GAP = 0.25 // s between cards
 const SHAKES = 2 // common (rarity sets this from Sprint 9)
 const LIGHT = '#F6EBC8' // seam light for a common crate
 
-const byId = new Map(LIBRARY.map((l) => [l.id, l]))
-
 export function DropReveal() {
   const { id = '' } = useParams()
   const nav = useNavigate()
   const fresh = useLocation().state?.fresh === true // just opened: play the crate. Revisits go straight to the cards.
   const drop = useLiveQuery(async () => (await storage.getDrop(id)) ?? null, [id])
+  const sessions = useLiveQuery(storage.listSessions)
+  const exercises = useLiveQuery(storage.listExercises)
+  const unit = useLiveQuery(storage.getSettings)?.unit ?? 'kg'
+  const byId = useMemo(() => new Map(exercises?.map((e) => [e.id, e])), [exercises])
   const reduce = useReducedMotion()
   const [phase, setPhase] = useState<Phase>(fresh ? 'idle' : 'end')
   const [busy, setBusy] = useState(false)
@@ -51,7 +52,7 @@ export function DropReveal() {
     return () => ts.forEach(clearTimeout)
   }, [phase, n])
 
-  if (!drop) return null
+  if (!drop || !sessions || !exercises) return null
 
   const tapCrate = () => {
     if (phase === 'idle') {
@@ -118,31 +119,17 @@ export function DropReveal() {
         </div>
       ) : (
         <div key={phase} className="min-h-0 flex-1 space-y-2 overflow-y-auto pt-4" style={{ perspective: 800 }}>
-          {drop.exerciseIds.map((exId, i) => {
-            const lib = byId.get(exId)
-            const m = drop.muscles[i]
-            return (
-              <motion.div
-                key={exId}
-                initial={phase === 'cards' ? { opacity: 0, y: 260, scale: 0.6, rotateY: 180 } : { opacity: 0 }}
-                animate={{ opacity: 1, y: 0, scale: 1, rotateY: 0 }}
-                transition={phase === 'cards' ? { delay: i * CARD_GAP, duration: 0.35, ease: [0.2, 0.8, 0.2, 1] } : { duration: 0.2 }}
-                className="row flex items-center gap-3 p-3"
-              >
-                <ExTile id={exId} ex={lib} size={52} />
-                <div className="min-w-0 flex-1">
-                  <span className="chip" style={{ background: MUSCLE_COLOR[m] }}>
-                    {MUSCLE_LABEL[m]}
-                  </span>
-                  <div className="mt-0.5 truncate text-lg leading-tight font-black">{lib?.name ?? 'Exercise'}</div>
-                  <div className="tabular text-[13px] font-bold text-muted">
-                    {drop.sets} {drop.sets === 1 ? 'set' : 'sets'} × {lib ? `${lib.repMin} to ${lib.repMax}` : ''} reps
-                  </div>
-                  {lib?.easier && <div className="text-xs font-semibold text-muted">Easier: {lib.easier}</div>}
-                </div>
-              </motion.div>
-            )
-          })}
+          {drop.exerciseIds.map((exId, i) => (
+            <motion.div
+              key={exId}
+              initial={phase === 'cards' ? { opacity: 0, y: 260, scale: 0.6, rotateY: 180 } : { opacity: 0 }}
+              animate={{ opacity: 1, y: 0, scale: 1, rotateY: 0 }}
+              transition={phase === 'cards' ? { delay: i * CARD_GAP, duration: 0.35, ease: [0.2, 0.8, 0.2, 1] } : { duration: 0.2 }}
+              className="row p-3"
+            >
+              <ExerciseCard id={exId} ex={byId.get(exId)} sessions={sessions} unit={unit} sets={drop.sets} />
+            </motion.div>
+          ))}
         </div>
       )}
 
