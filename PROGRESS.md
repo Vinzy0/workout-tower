@@ -13,3 +13,4 @@ Builders and reviewers: Claude Opus 5.5 for sprints 1-5; from Sprint 6, GPT-6.2 
 | 7 Notifications | GPT-6.2 Sol (Ivana) | n/a | 92683af | Plugin 8.3.1, exact alarm permission removed, on-device delivery unverified (phone check) |
 | 8 Android widget | GPT-6.2 Sol (Ivana) | n/a | ab49172, 9f6d3de | Widget in Java (no Kotlin in build), register every start; CI run 46879575450 green; launcher behaviour is a phone check |
 | 9 Rarity, pity, combos | GPT-6.2 Sol (Ivana) | Gemini 4 Neon | dc98ddb | Review: no bugs. Optional Drop.golden field |
+| 10 Seasons | GPT-6.2 Sol (Ivana) | n/a | c052cd0 | Rotation slot-wise avoidance, gear-limited rotations, recap with 'Muscles trained' as 6th stat |
