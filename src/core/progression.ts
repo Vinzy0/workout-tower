@@ -14,9 +14,9 @@ const inRange = ({ reps }: SetEntry, { repMin, repMax }: RepRange) => reps >= re
 const compareSets = (a: SetEntry, b: SetEntry) => a.weight - b.weight || a.reps - b.reps
 
 /** The two most recent performed workouts for this exercise (newest first). */
-export function recentSets(sessions: Session[], exerciseId: string, before?: Pick<Session, 'id' | 'date'>): WorkoutSets[] {
+export function recentSets(sessions: Session[], exerciseId: string, excludeId?: string): WorkoutSets[] {
   const finished = sessions
-    .filter((s) => s.finished && !s.deleted && (!before || (s.id !== before.id && s.date <= before.date)))
+    .filter((s) => s.finished && !s.deleted && s.id !== excludeId)
     .sort((a, b) => b.date - a.date)
   const recent: WorkoutSets[] = []
   for (const s of finished) {
@@ -70,7 +70,7 @@ export function workoutProgress(session: Session, sessions: Session[]): Exercise
   return performed(session).flatMap<ExerciseProgress>(({ exerciseId, sets }) => {
     const range = rangeFor(exerciseId)
     if (!range) return []
-    const [last] = recentSets(sessions, exerciseId, session)
+    const [last] = recentSets(sessions, exerciseId, session.id)
     const previous = last && lastBest(last.sets, range)
     const best = lastBest(sets, range)
     if (!previous || !best) return []

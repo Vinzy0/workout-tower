@@ -1,7 +1,7 @@
 import { groupColor, groupOf, libraryExercise } from '../core/library'
 import { recentSets, targetFor } from '../core/progression'
 import type { Exercise, Session, SetEntry, Unit } from '../core/types'
-import { fmtWeight, repUnitOf, toDisplay, toKg } from '../core/units'
+import { fmtWeight, repUnitOf, snapWeight, toDisplay, toKg } from '../core/units'
 import { daysAgo } from '../data'
 import { ExTile } from './ExerciseIcon'
 
@@ -19,11 +19,14 @@ export function ExerciseCard({ id, ex, sessions, unit, sets }: {
   const target = exercise && targetFor(id, recent, toKg(exercise.stepSize, unit))
   const choices = target?.choices
   const countUnit = repUnitOf(id)
-  const setText = ({ weight, reps }: SetEntry) => {
-    const load = fmtWeight(toDisplay(weight, unit), !!exercise?.bodyweight)
+  const formatSet = (displayWeight: number, reps: number) => {
+    const load = fmtWeight(displayWeight, !!exercise?.bodyweight)
     const suffix = countUnit === 'seconds' ? ' s' : ''
     return `${load === 'BW' ? load : `${load} ${unit}`} × ${reps}${suffix}`
   }
+  const setText = ({ weight, reps }: SetEntry) => formatSet(toDisplay(weight, unit), reps)
+  const targetText = ({ weight, reps }: SetEntry) =>
+    formatSet(exercise ? snapWeight(weight, exercise.stepSize, unit) : toDisplay(weight, unit), reps)
 
   return (
     <div className="space-y-1.5">
@@ -46,7 +49,7 @@ export function ExerciseCard({ id, ex, sessions, unit, sets }: {
           <p>First time. {countUnit === 'seconds' ? 'Pick a weight you can hold for' : 'Pick a weight you can do for'} {target.range.repMin} to {target.range.repMax} {countUnit}.</p>
         ) : <p>First time. Starting from your defaults.</p>}
         {choices && (
-          <p className="font-extrabold text-text">Target: {setText(choices[0])} <span className="font-semibold text-muted">or</span> {setText(choices[1])}</p>
+          <p className="font-extrabold text-text">Target: {targetText(choices[0])} <span className="font-semibold text-muted">or</span> {targetText(choices[1])}</p>
         )}
         {sets !== undefined && lib?.easier && <p className="text-xs">Easier: {lib.easier}</p>}
       </div>

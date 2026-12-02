@@ -39,3 +39,9 @@ export const nearestIndex = (values: number[], v: number) => {
   for (let i = 1; i < values.length; i++) if (Math.abs(values[i] - v) < Math.abs(values[best] - v)) best = i
   return best
 }
+
+/** Nearest value the weight wheel can select, in the display unit. */
+export function snapWeight(kg: number, step: number, unit: Unit): number {
+  const values = weightValues(step, unit)
+  return values[nearestIndex(values, toDisplay(kg, unit))]
+}

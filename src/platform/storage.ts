@@ -58,6 +58,12 @@ export const storage = {
   listSessions: async () => alive(await db.sessions.orderBy('date').toArray()),
   getSession: (id: string) => db.sessions.get(id),
   putSession: (s: Session) => db.sessions.put({ ...s, updatedAt: now() }),
+  putDraftSession: (s: Session) =>
+    db.transaction('rw', db.sessions, async () => {
+      const current = await storage.getSession(s.id)
+      if (!current || current.deleted || current.finished) return
+      await storage.putSession({ ...s, finished: false })
+    }),
   putFinishedSession: (s: Session) =>
     db.transaction('rw', db.sessions, db.drops, async () => {
       const current = await storage.getSession(s.id)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isPR, lastBest, recentSets, targetFor, workoutProgress } from './progression'
 import type { Session } from './types'
-import { toKg } from './units'
+import { snapWeight, toKg, weightValues } from './units'
 
 const squat = 'lib-goblet-squat'
 const range = { repMin: 8, repMax: 12 }
@@ -77,6 +77,17 @@ describe('targetFor', () => {
     expect(targetFor('custom', [attempt(1, 15, 10)], 2.5)).toBeUndefined()
     expect(targetFor('lib-renegade-row', [attempt(1, 15, 8)], 2.5)).toBeUndefined()
   })
+
+  it('rounds displayed target loads to the nearest selectable wheel value in the current unit and increment', () => {
+    const choices = targetFor(squat, [attempt(1, 15, 10)], toKg(2.5, 'lb'))?.choices
+    const lbWheel = weightValues(2.5, 'lb')
+    const displayed = choices?.map((c) => ({ weight: snapWeight(c.weight, 2.5, 'lb'), reps: c.reps }))
+    expect(displayed).toEqual([set(32.5, 11), set(35, 8)])
+    for (const c of displayed ?? []) expect(lbWheel).toContain(c.weight)
+
+    expect(snapWeight(15 + toKg(5, 'lb'), 5, 'lb')).toBe(40)
+    expect(snapWeight(152.5, 2.5, 'kg')).toBe(150)
+  })
 })
 
 describe('isPR', () => {
@@ -99,11 +110,18 @@ describe('isPR', () => {
 })
 
 describe('workoutProgress', () => {
-  it('judges only performed exercises (including partial drops) and uses only history up to Finish', () => {
+  it('judges only performed exercises (including partial drops) and excludes the current session by id', () => {
     const last = session(1, [entry(squat, 15, 10), entry('lib-pull-up', 0, 10)])
     const done = { ...session(2, [entry(squat, 17.5, 8), entry('lib-pull-up', 2.5, 5, false)]), presetId: '', dropId: 'drop' }
-    const future = session(3, [entry(squat, 20, 10)])
-    expect(workoutProgress(done, [last, done, future])).toEqual([{ exerciseId: squat, kind: 'pr', weightGain: 2.5 }])
+    expect(workoutProgress(done, [last, done])).toEqual([{ exerciseId: squat, kind: 'pr', weightGain: 2.5 }])
+  })
+
+  it('uses the latest other finished session even when its timestamp is ahead of Finish', () => {
+    const older = session(1, [entry(squat, 20, 10)])
+    const synced = session(10, [entry(squat, 25, 10)])
+    const done = session(5, [entry(squat, 22.5, 10)])
+    expect(recentSets([older, synced, done], squat, done.id)).toEqual([attempt(10, 25, 10), attempt(1, 20, 10)])
+    expect(workoutProgress(done, [older, synced, done])).toEqual([{ exerciseId: squat, kind: 'lower' }])
   })
 
   it('detects reps and added-load PRs (including plank and preset workouts) without counting out-of-range heavier sets', () => {

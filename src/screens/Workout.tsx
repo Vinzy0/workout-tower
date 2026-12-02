@@ -45,7 +45,7 @@ export function Workout() {
     if (finishing.current) return
     setS((prev) => {
       const next = fn(prev!)
-      storage.putSession(next)
+      storage.putDraftSession(next)
       return next
     })
   }
