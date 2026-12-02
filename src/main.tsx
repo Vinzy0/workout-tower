@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { toast } from './components/toast'
 import '@fontsource/nunito/latin-400.css'
 import '@fontsource/nunito/latin-600.css'
 import '@fontsource/nunito/latin-700.css'
@@ -12,6 +13,7 @@ import { storage } from './platform/storage'
 
 initPlatform()
 storage.ensureDropSeed()
+storage.migrateGoal().then((moved) => moved && toast('Your weekly goal is now Chill (2 a week) from Monday.', 3500))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

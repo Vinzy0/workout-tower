@@ -8,7 +8,21 @@ import { Avatar } from '../components/Avatar'
 import { ExTile } from '../components/ExerciseIcon'
 import { Sheet } from '../components/Sheet'
 import { toast } from '../components/toast'
-import { computeTower, materialFor, MILESTONES, nextMilestone, TIER_START, type Block, type TowerState } from '../core/tower'
+import { goalOf, modeOf } from '../core/muscles'
+import {
+  addWeeks,
+  chillStreak,
+  computeTower,
+  goalAt,
+  materialForHeight,
+  materialForWeek,
+  MILESTONES,
+  nextMilestone,
+  nextMonday,
+  weekStart,
+  type Block,
+  type TowerState,
+} from '../core/tower'
 import { createPreset, daysAgo, startSession } from '../data'
 import { haptics } from '../platform/haptics'
 import { storage } from '../platform/storage'
@@ -46,6 +60,17 @@ export function Home() {
   const exById = new Map(exercises.map((e) => [e.id, e]))
   const { height, shields, cracked, week } = tower
   const lastDone = (presetId: string) => finished.findLast((s) => s.presetId === presetId)?.date
+  const clean = chillStreak(tower, goals)
+  const nudge = settings && clean >= 4 && modeOf(goalAt(goals, nextMonday(now))) === 'chill' && now >= (settings.chillNudgeHiddenUntil ?? 0)
+
+  const answerNudge = async (upgrade: boolean) => {
+    haptics.tap()
+    if (upgrade) {
+      await storage.setGoal(goalOf('steady'))
+      toast('Steady starts Monday')
+    }
+    await storage.putSettings({ ...(await storage.getSettings()), chillNudgeHiddenUntil: addWeeks(weekStart(now), 4) })
+  }
 
   const start = async (presetId: string) => {
     if (draft && draft.presetId !== presetId && !(await ask('Discard your unfinished workout and start this one?', 'Discard'))) return
@@ -75,6 +100,24 @@ export function Home() {
           </button>
         </div>
         <WeekCard week={week} />
+        {nudge && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="mt-2 rounded-[18px] bg-attention p-4 text-on-pastel"
+          >
+            <div className="font-display text-lg font-black">{clean} clean weeks. Ready for Steady?</div>
+            <div className="mt-1 flex gap-5 text-sm font-extrabold">
+              <button onClick={() => answerNudge(true)} className="press underline underline-offset-[3px]">
+                Switch
+              </button>
+              <button onClick={() => answerNudge(false)} className="press underline underline-offset-[3px] opacity-80">
+                Not now
+              </button>
+            </div>
+          </motion.div>
+        )}
         <div className="mt-2 flex min-h-5 flex-wrap gap-1.5">
           {cracked && <span className="chip bg-attention">Cracked · hit this week's goal to repair</span>}
           {week.done && <span className="chip bg-healthy">Week done</span>}
@@ -260,7 +303,7 @@ function TowerBlock({ b, top, cracked, fx }: { b: Block; top: boolean; cracked: 
       </div>
     )
   }
-  const mat = materialFor(b.n)
+  const mat = materialForWeek(b.count)
   const land = top && fx?.landed
   return (
     <div className="relative" style={{ transform: `translateX(${jitter(b.n)}px)` }}>
@@ -323,7 +366,7 @@ function Ghost({
         style={{ clipPath: `inset(0% 0% ${shown}% 0%)`, transition: t }}
       />
       <div
-        className={`fill slab-${materialFor(n)} absolute inset-0 rounded-2xl`}
+        className={`fill slab-${materialForWeek(week.count)} absolute inset-0 rounded-2xl`}
         style={{ clipPath: `inset(${100 - shown}% 0% 0% 0%)`, transition: t, backgroundImage: 'none' }}
       />
       {/* One sticker-style number, readable on both the empty and the filled part. */}
@@ -338,7 +381,6 @@ function Ghost({
 }
 
 function FutureSlot({ n, fade }: { n: number; fade: number }) {
-  const tier = TIER_START[n]
   return (
     <div
       className="relative mx-auto grid w-[88%] place-items-center rounded-2xl border-2 border-dashed border-white/10 font-display text-2xl font-black text-white/15"
@@ -348,11 +390,6 @@ function FutureSlot({ n, fade }: { n: number; fade: number }) {
       {MILESTONES.has(n) && (
         <span className="chip absolute -top-2 right-[4%] flex items-center gap-1 bg-attention">
           <Flag size={11} weight="fill" /> {n} weeks
-        </span>
-      )}
-      {tier && (
-        <span className={`chip fill slab-${tier} absolute -top-2 left-[4%]`} style={{ backgroundImage: 'none' }}>
-          {tier[0].toUpperCase() + tier.slice(1)} unlocks
         </span>
       )}
     </div>
@@ -409,7 +446,7 @@ function Collapse({ n }: { n: number }) {
       {Array.from({ length: count }, (_, i) => (
         <motion.div
           key={i}
-          className={`slab slab-${materialFor(n - i)} absolute left-[6%] w-[88%]`}
+          className={`slab slab-${materialForHeight(n - i)} absolute left-[6%] w-[88%]`}
           style={{ height: LEVEL, bottom: 24 + (count - 1 - i) * 82 }}
           initial={{ y: 0, x: 0, rotate: 0, opacity: 1 }}
           animate={{ y: 900, x: (i % 2 ? 1 : -1) * (60 + i * 12), rotate: (i % 2 ? 1 : -1) * (20 + i * 6), opacity: 0.2 }}

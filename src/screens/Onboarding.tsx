@@ -10,7 +10,8 @@ import { toast } from '../components/toast'
 import { share } from '../platform/share'
 import { PickerChoice } from '../components/PickerChoice'
 import { ValueCard } from '../components/ValueCard'
-import type { Picker } from '../core/types'
+import { goalOf, MODE_LABEL, MODE_NOTE } from '../core/muscles'
+import { MODES, type Mode, type Picker } from '../core/types'
 import { fmtNum, weightValues } from '../core/units'
 import { createPreset } from '../data'
 import { pickPhoto, resize } from '../platform/camera'
@@ -19,12 +20,12 @@ import { storage } from '../platform/storage'
 
 const STEPS = 6
 
-/** First launch: what the tower is, weekly goal, name, a practice number, first workout. */
+/** First launch: what the tower is, mode (weekly goal), name, a practice number, first workout. */
 export function Onboarding() {
   const nav = useNavigate()
   const settings = useLiveQuery(storage.getSettings)
   const [step, setStep] = useState(0)
-  const [goal, setGoal] = useState(2)
+  const [mode, setMode] = useState<Mode>('chill')
   const [name, setName] = useState('')
   const [avatar, setAvatar] = useState<string>()
   const [demo, setDemo] = useState(10)
@@ -32,7 +33,7 @@ export function Onboarding() {
 
   const next = async () => {
     haptics.tap()
-    if (step === 1) await storage.setGoal(goal)
+    if (step === 1) await storage.setGoal(goalOf(mode))
     if (step === 2 && settings) await storage.putSettings({ ...settings, profile: { ...settings.profile, name: name.trim(), avatar } })
     if (step === 4) await storage.putSettings({ ...(await storage.getSettings()), picker })
     setStep((s) => s + 1)
@@ -58,27 +59,28 @@ export function Onboarding() {
       cta: "Let's go",
     },
     {
-      title: 'How many workouts a week?',
-      body: 'Pick something you can keep doing. You can change it anytime.',
+      title: 'Pick your mode',
+      body: 'How many workouts a week. Pick something you can keep doing. You can change it anytime.',
       content: (
-        <div className="grid w-full grid-cols-4 gap-2">
-          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+        <div className="w-full space-y-2">
+          {MODES.map((m) => (
             <button
-              key={n}
+              key={m}
               onClick={() => {
                 haptics.tick()
-                setGoal(n)
+                setMode(m)
               }}
-              className={`chunky tabular h-16 rounded-2xl font-display text-2xl font-black transition-colors ${
-                n === goal ? 'bg-healthy text-on-pastel [--lip:#8fbf88]' : 'bg-surface [--lip:#26262b]'
+              className={`chunky flex h-16 w-full items-center justify-between gap-3 rounded-2xl px-5 text-left transition-colors ${
+                m === mode ? 'bg-healthy text-on-pastel [--lip:#8fbf88]' : 'bg-surface [--lip:#26262b]'
               }`}
             >
-              {n}
+              <span className="font-display text-xl font-black">{MODE_LABEL[m]}</span>
+              <span className={`text-sm font-bold ${m === mode ? '' : 'text-muted'}`}>{MODE_NOTE[m]}</span>
             </button>
           ))}
         </div>
       ),
-      cta: `${goal} a week`,
+      cta: `${MODE_LABEL[mode]} it is`,
     },
     {
       title: 'What should we call you?',

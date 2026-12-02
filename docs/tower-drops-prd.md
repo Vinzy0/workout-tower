@@ -663,10 +663,10 @@ No AI and no server. External touchpoints:
 - [x] `settings.dropSeed` created on first launch
 
 **Sprint 4: Modes and tower blocks** (depends on 3)
-- [ ] Mode picker in onboarding (replaces goal step) and Profile; writes `GoalChange` for next Monday
-- [ ] Goal-below-2 migration + toast
-- [ ] `materialForWeek(count)`, `count` on week blocks, Home tower uses it; `materialForHeight` for PastTowers; remove `TIER_START`; update `tower.test.ts`
-- [ ] Chill promotion nudge tile
+- [x] Mode picker in onboarding (replaces goal step) and Profile; writes `GoalChange` for next Monday
+- [x] Goal-below-2 migration + toast
+- [x] `materialForWeek(count)`, `count` on week blocks, Home tower uses it; `materialForHeight` for PastTowers; remove `TIER_START`; update `tower.test.ts`
+- [x] Chill promotion nudge tile
 
 **Sprint 5: Drop UI** (depends on 4)
 - [ ] Home header states + crate tile + Summon / Focus / Free workout
@@ -840,3 +840,8 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 3: `mergeDumps` keeps the other side's `dropSeed` when the winning settings have none (written by a pre-drops app version), so the schedule never silently changes.
 - Sprint 3: `DataDump.version` is `1 | 2` with `drops` optional on input (version 1); exports and merges are always version 2 with `drops`. `isDump` rejects a `drops` that is present but not a list.
 - Sprint 3: the delete cascade follows `Session.dropId`; `listDrops` returns live drops ordered by `day`.
+- Sprint 4: `storage.setGoal` always writes `at` = next Monday (`nextMonday()` in `core/tower.ts`). With no earlier change `goalAt` falls back to the earliest one, so the onboarding pick applies to the current week too. Two picks in one week share the same `at`, so `goalAt` breaks ties by `updatedAt` (latest pick wins).
+- Sprint 4: `MODES` lives in `core/types.ts`; `modeOf`, `goalOf`, `MODE_LABEL` and `MODE_NOTE` in `core/muscles.ts`. Picker sub-lines: Chill "2 a week · Maintenance", Steady "3 a week · 1 bag a week", Grind "4 a week", Hardcore "5 a week". Profile's segmented control shows the mode from next Monday; its hint adds "Starts Monday" when that differs from the goal in effect. An old goal of 6 or 7 shows as Hardcore; tapping Hardcore then writes 5.
+- Sprint 4: `storage.migrateGoal()` runs on every launch from `main.tsx` and is a no-op once the goal from next Monday is 2 or more, so it fires once (again only if a pre-modes device syncs in a goal of 1).
+- Sprint 4: the current week's fill on Home uses `materialForWeek(week.count)`; the collapse animation uses `materialForHeight` (past towers carry no counts). The "{material} unlocks" chip on future slots went with `TIER_START`.
+- Sprint 4: Chill nudge. `chillStreak(tower, goals)` counts consecutive goal-hit weeks with goal 2 or less, back from last week (this week too once it is done). The tile shows when it is 4 or more, the mode from next Monday is Chill, and now >= `settings.chillNudgeHiddenUntil`. Both "Switch" and "Not now" set that to the Monday 4 weeks out, so it shows once; when it returns the headline uses the real count ("8 clean weeks").

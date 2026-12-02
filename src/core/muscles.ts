@@ -1,4 +1,4 @@
-import type { Gear, Muscle } from './types'
+import { MODES, type Gear, type Mode, type Muscle } from './types'
 
 export const MUSCLE_LABEL: Record<Muscle, string> = {
   chest: 'Chest',
@@ -30,4 +30,16 @@ export const GEAR_LABEL: Record<Gear, string> = {
   pullupBar: 'Pull-up bar',
   dipStation: 'Dip station',
   abWheel: 'Ab wheel',
+}
+
+/** Mode for a weekly goal: 2 or less chill, 3 steady, 4 grind, 5 or more hardcore. */
+export const modeOf = (goal: number): Mode => MODES[Math.min(3, Math.max(0, goal - 2))]
+export const goalOf = (mode: Mode) => MODES.indexOf(mode) + 2
+
+export const MODE_LABEL: Record<Mode, string> = { chill: 'Chill', steady: 'Steady', grind: 'Grind', hardcore: 'Hardcore' }
+export const MODE_NOTE: Record<Mode, string> = {
+  chill: '2 a week · Maintenance',
+  steady: '3 a week · 1 bag a week',
+  grind: '4 a week',
+  hardcore: '5 a week',
 }

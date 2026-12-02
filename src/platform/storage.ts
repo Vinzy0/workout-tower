@@ -2,6 +2,7 @@
 // Capacitor keeps working with this (IndexedDB exists in the WebView); see NATIVE_MIGRATION.md.
 import Dexie, { type Table } from 'dexie'
 import { mergeDumps } from '../core/merge'
+import { goalAt, nextMonday } from '../core/tower'
 import type { DataDump, Drop, Exercise, GoalChange, Preset, Session, Settings } from '../core/types'
 
 type Kv = { id: string; value: unknown }
@@ -90,7 +91,15 @@ export const storage = {
 
   // Weekly goal history
   listGoals: () => db.goals.orderBy('at').toArray(),
-  setGoal: (goal: number) => db.goals.put({ id: newId(), goal, at: now(), updatedAt: now() }),
+  /** Mode changes apply from next Monday (goalAt ignores future changes; with no earlier change this one applies now). */
+  setGoal: (goal: number) => db.goals.put({ id: newId(), goal, at: nextMonday(now()), updatedAt: now() }),
+  /** Run on every launch: a goal below 2 (pre-modes) becomes Chill from next Monday. True when it migrated. */
+  migrateGoal: async () => {
+    const goals = await db.goals.toArray()
+    if (goals.length === 0 || goalAt(goals, nextMonday(now())) >= 2) return false
+    await storage.setGoal(2)
+    return true
+  },
 
   // Settings
   getSettings: async (): Promise<Settings> =>

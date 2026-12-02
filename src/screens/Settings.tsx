@@ -5,9 +5,9 @@ import { backupNow, restoreFromText, type BackupState } from '../backup'
 import { ask } from '../components/ask'
 import { toast } from '../components/toast'
 import { Segmented } from '../components/ui'
-import { GEAR_LABEL } from '../core/muscles'
-import { goalAt } from '../core/tower'
-import { GEAR } from '../core/types'
+import { GEAR_LABEL, goalOf, MODE_LABEL, MODE_NOTE, modeOf } from '../core/muscles'
+import { goalAt, nextMonday } from '../core/tower'
+import { GEAR, MODES } from '../core/types'
 import { auth } from '../platform/auth'
 import { share } from '../platform/share'
 import { sound } from '../platform/sound'
@@ -19,11 +19,14 @@ export function SettingsSections() {
   const goals = useLiveQuery(storage.listGoals)
   const settings = useLiveQuery(storage.getSettings)
   if (!goals || !settings) return null
+  const now = Date.now()
+  const cur = goalAt(goals, now)
+  const next = goalAt(goals, nextMonday(now))
 
   return (
     <div className="space-y-6">
-      <Section title="Workouts per week" hint="Changing it only affects this week onward.">
-        <Segmented options={[1, 2, 3, 4, 5, 6, 7] as const} value={goalAt(goals, Date.now()) as 1} onChange={(g) => storage.setGoal(g)} />
+      <Section title="Mode" hint={`${MODE_NOTE[modeOf(next)]}.${next !== cur ? ' Starts Monday.' : ''}`}>
+        <Segmented options={MODES} value={modeOf(next)} format={(m) => MODE_LABEL[m]} onChange={(m) => goalOf(m) !== next && storage.setGoal(goalOf(m))} />
       </Section>
 
       <Section title="Gear" hint="Drops only pick moves you have the gear for.">

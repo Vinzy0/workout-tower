@@ -60,6 +60,7 @@ export type Gear = 'dumbbells' | 'bench' | 'pulldown' | 'pullupBar' | 'dipStatio
 export const GEAR: Gear[] = ['dumbbells', 'bench', 'pulldown', 'pullupBar', 'dipStation', 'abWheel']
 
 export type Mode = 'chill' | 'steady' | 'grind' | 'hardcore' // goal 2 | 3 | 4 | 5
+export const MODES: Mode[] = ['chill', 'steady', 'grind', 'hardcore']
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary']
@@ -96,6 +97,7 @@ export type Settings = {
   profile?: Profile
   gear?: Gear[] // owned gear; missing = GEAR (all owned)
   dropSeed?: string // 16 hex chars, created on first launch (storage.ensureDropSeed), synced
+  chillNudgeHiddenUntil?: number // "Ready for Steady?" tile stays hidden until then (ms)
   updatedAt: number
 }
 
