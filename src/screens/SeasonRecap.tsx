@@ -1,4 +1,4 @@
-import { Archive, Barbell, ChartBar, Medal, ShareNetwork, TrendDown, TrendUp } from '@phosphor-icons/react'
+import { Archive, Barbell, Cards, ChartBar, Flag, Medal, ShareNetwork, TrendDown, TrendUp } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
@@ -6,6 +6,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { MUSCLE_LABEL } from '../core/muscles'
 import { recapFor } from '../core/seasonRecap'
 import type { Muscle } from '../core/types'
+import { seasonGameRecap } from '../game/modes'
 import { share } from '../platform/share'
 import { storage } from '../platform/storage'
 import { useCurrentSeason } from './useCurrentSeason'
@@ -40,14 +41,16 @@ export function SeasonRecap() {
   const nav = useNavigate()
   const drops = useLiveQuery(storage.listDrops)
   const sessions = useLiveQuery(storage.listSessions)
+  const settings = useLiveQuery(storage.getSettings)
   const season = useCurrentSeason(drops)
   const reduced = useReducedMotion()
   const [sharing, setSharing] = useState(false)
   const [message, setMessage] = useState('')
 
-  if (!drops || !sessions || !season) return null
+  if (!drops || !sessions || !settings || !season) return null
   if (!Number.isInteger(index) || index < 0 || index >= season.index) return <Navigate to="/profile" replace />
   const { cleared, sets, prs, mostTrained, leastTrained, musclesTrained } = recapFor(season.epoch, index, drops, sessions)
+  const { bestPullLabel, worldLabel } = seasonGameRecap(season.epoch, index, drops, settings)
   const title = `Season ${index + 1} recap`
   const stats = [
     { label: 'Drops cleared', value: cleared, Icon: Archive, featured: true },
@@ -56,6 +59,8 @@ export function SeasonRecap() {
     { label: 'Most trained muscle', value: muscleNames(mostTrained), Icon: TrendUp },
     { label: 'Least trained muscle', value: muscleNames(leastTrained), Icon: TrendDown },
     { label: 'Muscles trained', value: musclesTrained, Icon: ChartBar },
+    { label: 'Best pull', value: bestPullLabel, Icon: Cards },
+    { label: 'World reached', value: worldLabel, Icon: Flag },
   ]
 
   const shareRecap = async () => {

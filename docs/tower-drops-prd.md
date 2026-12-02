@@ -733,10 +733,10 @@ No AI and no server. External touchpoints:
 - [x] Loss reason + "Train it now" → Focus drop
 
 **Sprint 16: Collection and modes** (depends on 15)
-- [ ] `/collection` screen
-- [ ] Endless Climb + `settings.endlessBest`
-- [ ] Boss Rush (availability rule, run, pulls, `settings.bossRush`)
-- [ ] Season recap gets best pull and world reached
+- [x] `/collection` screen
+- [x] Endless Climb + `settings.endlessBest`
+- [x] Boss Rush (availability rule, run, pulls, `settings.bossRush`)
+- [x] Season recap gets best pull and world reached
 
 **Sprint 17: Worlds 2 to 7, twists and elite cycle** (depends on 14)
 - [ ] Orc, Wraith, Spider, Troll, Demon, Dragon + boss overlays
@@ -893,3 +893,9 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 15: Crate reveal previews the pull via `previewPull` (current role level and tired state, next star count or `New!` / `+1 level` past 5 stars) inside the scrollable card list after the combo banner so the Start button stays pinned.
 - Sprint 15: Lineup drag-to-reorder uses `motion/react` `Reorder.Group` (`axis="x"`) saving on drag end, paired with Left/Right position buttons inside the card detail sheet as an accessible fallback.
 - Sprint 15: `BattlePlayback` plays up to 8 turns of 2.15 animations (jumping straight to the end state under `prefers-reduced-motion` and resetting unit transforms on skip), is shared by Done and `/team`'s "Last battle" sheet, and launches Focus drops via `launchFocusDrop` (rechecking bag eligibility and the one-open-drop discard prompt). Added the battle playback override to `DESIGN.md`.
+- Sprint 16: `bossRushPull` picks the role from `DEFAULT_ORDER` with `dropSeed|rush|season|i`, rolls rarity from a rare floor using 2.7's luck thresholds (`>= 97` legendary, `>= 82` epic, else rare) with `|rarity`, and picks style with `|style`. `deriveGame` replays `settings.bossRush` entries in timestamp order alongside cleared drops so pulls feed owned cards, stars, eras, bonus levels, and later battles.
+- Sprint 16: Boss Rush also requires at least 1 beaten Campaign boss (`beatenBosses > 0`) in addition to week 6, at least 1 cleared non-partial drop that week, and no prior run recorded for that season (even a 0-boss run).
+- Sprint 16: Endless Climb reports the highest cleared floor (`0` if defeated on floor 1) as the floor reached and updates `settings.endlessBest` only when exceeded, replaying the stopping floor in `BattlePlayback`.
+- Sprint 16: Season recap adds "Best pull" (highest rarity, then era, then stars across both drop and Boss Rush pulls in that season, or `—`) and "World reached" (derived at the season's end timestamp) as neutral rows below the six v2 stats, keeping the single sage tile.
+- Sprint 16: `/collection` groups all 36 cards into the 4 role rows (`DEFAULT_ORDER`) sorted by rarity, showing a dark sprite silhouette with `?` for unowned cards and a detail sheet with skill, era, and stars on tap for owned cards.
+- Sprint 16: browser check deferred to Sprint 18 QA

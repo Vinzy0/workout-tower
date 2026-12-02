@@ -17,14 +17,23 @@ function maxDropUpdatedAt(drops: readonly Drop[]) {
   return lastUpdatedAt
 }
 
+function maxBossRushAt(settings?: Settings) {
+  let max = 0
+  for (const entry of Object.values(settings?.bossRush ?? {})) {
+    if (entry && entry.at > max) max = entry.at
+  }
+  return max
+}
+
 function cacheKey(drops: readonly Drop[], settings: Settings, now: number) {
   const lastUpdatedAt = maxDropUpdatedAt(drops)
   const team = settings.team ? JSON.stringify(settings.team) : ''
   const gear = settings.gear ? settings.gear.join(',') : ''
-  return `${drops.length}|${lastUpdatedAt}|${settings.updatedAt}|${settings.dropSeed ?? ''}|${team}|${gear}|${now}`
+  const bossRush = settings.bossRush ? JSON.stringify(settings.bossRush) : ''
+  return `${drops.length}|${lastUpdatedAt}|${settings.updatedAt}|${settings.dropSeed ?? ''}|${team}|${gear}|${bossRush}|${now}`
 }
 
-/** Memoises deriveGame on (drops.length, lastUpdatedAt) plus team/gear/seed settings (PRD 4.4). */
+/** Memoises deriveGame on (drops.length, lastUpdatedAt) plus team/gear/seed/bossRush settings (PRD 4.4). */
 export function memoDeriveGame(drops: readonly Drop[], settings: Settings, now: number): GameState {
   const key = cacheKey(drops, settings, now)
   if (cached?.key === key) return cached.state
@@ -52,7 +61,7 @@ export function useGame() {
     return () => document.removeEventListener('visibilitychange', wake)
   }, [])
 
-  const effectiveNow = drops ? Math.max(now, maxDropUpdatedAt(drops)) : now
+  const effectiveNow = Math.max(now, drops ? maxDropUpdatedAt(drops) : 0, maxBossRushAt(settings))
   const game = drops && settings ? memoDeriveGame(drops, settings, effectiveNow) : undefined
-  return { game, drops, settings }
+  return { game, drops, settings, now: effectiveNow }
 }

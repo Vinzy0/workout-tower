@@ -2,8 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { isoDate } from '../core/drops'
 import { addWeeks } from '../core/tower'
 import type { Drop, Muscle, Rarity } from '../core/types'
-import { deriveGame, previewPull, pullCard } from './team'
-import { moveRole, normalizeOrder, reorderRoles, setRolePick, setTeamOrder, sortRoleCards, teamHeadline } from './teamUi'
+import { DEFAULT_ORDER } from './balance'
+import { bossRushPull, deriveGame, previewPull, pullCard } from './team'
+import {
+  collectionRows,
+  moveRole,
+  normalizeOrder,
+  reorderRoles,
+  setRolePick,
+  setTeamOrder,
+  sortRoleCards,
+  teamHeadline,
+} from './teamUi'
 import { memoDeriveGame } from './useGame'
 
 const EPOCH = new Date(2026, 0, 5).getTime()
@@ -117,5 +127,41 @@ describe('memoDeriveGame', () => {
     const withNewDrop = memoDeriveGame([...drops, clear('m2', ['quads'], 'common', EPOCH + DAY)], settings, EPOCH + DAY)
     expect(withNewDrop).not.toBe(first)
     expect(withNewDrop.levels.healer).toBe(1)
+
+    const withRush = memoDeriveGame(drops, {
+      ...settings,
+      bossRush: { 0: { beaten: 1, at: EPOCH } },
+    }, EPOCH)
+    expect(withRush).not.toBe(first)
+    expect(withRush.owned.some((card) => card.id === bossRushPull(settings.dropSeed, 0, 0).id)).toBe(true)
+  })
+})
+
+describe('collectionRows', () => {
+  it('groups all 36 cards into 4 role rows sorted by rarity and maps owned vs unowned', () => {
+    const starterGame = deriveGame([], {}, EPOCH)
+    const rows = collectionRows(starterGame.owned)
+    expect(rows.map((row) => row.role)).toEqual([...DEFAULT_ORDER])
+    expect(rows.reduce((sum, row) => sum + row.total, 0)).toBe(36)
+
+    const expectedRarities = [
+      'common', 'common',
+      'uncommon', 'uncommon',
+      'rare', 'rare',
+      'epic', 'epic',
+      'legendary',
+    ]
+    for (const row of rows) {
+      expect(row.total).toBe(9)
+      expect(row.ownedCount).toBe(1) // 1 starter per role
+      expect(row.slots.map((slot) => slot.card.rarity)).toEqual(expectedRarities)
+      expect(row.slots[0].owned?.id).toBe(row.slots[0].card.id)
+      expect(row.slots.slice(1).every((slot) => slot.owned == null)).toBe(true)
+    }
+
+    const withLegendary = deriveGame([clear('l1', ['biceps'], 'legendary', EPOCH)], {}, EPOCH)
+    const fighterRow = collectionRows(withLegendary.owned).find((row) => row.role === 'fighter')!
+    expect(fighterRow.ownedCount).toBe(2)
+    expect(fighterRow.slots.at(-1)?.owned?.id).toBe('kael')
   })
 })

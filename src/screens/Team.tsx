@@ -1,14 +1,23 @@
-import { ArrowLeft, ArrowRight, Cards, Play, TrendUp } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowRight, Cards, CaretRight, Crown, Play, TrendUp } from '@phosphor-icons/react'
 import { Reorder } from 'motion/react'
 import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { BattlePlayback } from '../components/BattlePlayback'
 import { Sheet } from '../components/Sheet'
 import type { Role } from '../core/types'
 import { cardPortrait } from '../game/art/portraits'
-import { BOSS_STAGE } from '../game/balance'
+import { BOSS_STAGE, CARD } from '../game/balance'
 import { Card } from '../game/Card'
+import {
+  bossRush,
+  endlessClimb,
+  isBossRushAvailable,
+  type BossRushResult,
+  type EndlessResult,
+} from '../game/modes'
 import { Sprite } from '../game/Sprite'
 import { RARITY_COLOR } from '../game/spritePixels'
+import { deriveGame, type CampaignBattle, type TeamCard } from '../game/team'
 import { moveRole, setRolePick, setTeamOrder, sortRoleCards, teamHeadline } from '../game/teamUi'
 import { useGame } from '../game/useGame'
 import { haptics } from '../platform/haptics'
@@ -21,16 +30,37 @@ const ROLE_LABEL: Record<Role, string> = {
   healer: 'Healer',
 }
 
+type EndlessModalState = {
+  at: number
+  run: EndlessResult
+  lineup: TeamCard[]
+  best: number
+  isNewBest: boolean
+}
+
+type RushModalState = {
+  season: number
+  at: number
+  run: BossRushResult
+  lineup: TeamCard[]
+  selectedBattle: number
+  rewards: { key: string; card: TeamCard; label: 'New!' | '+1 star' | '+1 level' }[]
+}
+
 /** Team tab: current enemy, 4-card lineup (swap + drag reorder), and battle/mode entries. */
 export function Team() {
-  const { game, settings } = useGame()
+  const nav = useNavigate()
+  const { game, drops, settings, now } = useGame()
   const [selectedRole, setSelectedRole] = useState<Role | null>(null)
   const [replayOpen, setReplayOpen] = useState(false)
+  const [endlessModal, setEndlessModal] = useState<EndlessModalState | null>(null)
+  const [rushModal, setRushModal] = useState<RushModalState | null>(null)
+  const [runningRush, setRunningRush] = useState(false)
   const [optimisticOrder, setOptimisticOrder] = useState<{ baseKey: string; order: Role[] } | null>(null)
   const dragging = useRef(false)
   const dragOrderRef = useRef<Role[] | null>(null)
 
-  if (!game || !settings) return null
+  if (!game || !drops || !settings) return null
 
   const currentOrder = game.lineup.map((card) => card.role)
   const currentOrderKey = currentOrder.join(',')
@@ -38,6 +68,7 @@ export function Team() {
   const lineupByRole = new Map(game.lineup.map((card) => [card.role, card]))
   const enemyLevel = (game.world - 1) * BOSS_STAGE + game.stage
   const lastBattle = game.battles.at(-1)
+  const bossRushReady = isBossRushAvailable(drops, settings, game, now)
 
   const subtitle = game.victoryLap
     ? `World ${game.world} cleared · bonus pull on each drop`
@@ -66,6 +97,62 @@ export function Team() {
     haptics.tick()
     const fresh = await storage.getSettings()
     await storage.putSettings({ ...fresh, team: setRolePick(fresh.team, role, cardId) })
+  }
+
+  const runEndless = async () => {
+    haptics.tap()
+    const run = endlessClimb(game.lineup)
+    const prevBest = settings.endlessBest ?? 0
+    const isNewBest = run.floor > prevBest
+    const best = Math.max(prevBest, run.floor)
+    setEndlessModal({ at: Date.now(), run, lineup: game.lineup, best, isNewBest })
+    if (isNewBest) {
+      haptics.success()
+      const fresh = await storage.getSettings()
+      if (run.floor > (fresh.endlessBest ?? 0)) {
+        await storage.putSettings({ ...fresh, endlessBest: run.floor })
+      }
+    }
+  }
+
+  const runBossRush = async () => {
+    if (!bossRushReady || runningRush) return
+    setRunningRush(true)
+    haptics.tap()
+    try {
+      const fresh = await storage.getSettings()
+      if (fresh.bossRush?.[game.season.index] != null) return
+      const run = bossRush(game.lineup, game.beatenBosses, fresh.dropSeed ?? '', game.season.index)
+      const at = Math.max(Date.now(), now)
+      const priorStars = new Map(game.owned.map((card) => [card.id, card.stars]))
+      const nextSettings = {
+        ...fresh,
+        bossRush: { ...(fresh.bossRush ?? {}), [game.season.index]: { beaten: run.beaten, at } },
+      }
+      await storage.putSettings(nextSettings)
+      const nextGame = deriveGame(drops, nextSettings, at)
+      const ownedById = new Map(nextGame.owned.map((card) => [card.id, card]))
+      const rewards = run.pulls.flatMap((pulled, idx) => {
+        const ownedCard = ownedById.get(pulled.id)
+        if (!ownedCard) return []
+        const prev = priorStars.get(pulled.id) ?? 0
+        const label: 'New!' | '+1 star' | '+1 level' =
+          prev === 0 ? 'New!' : prev === CARD.maxStars ? '+1 level' : '+1 star'
+        priorStars.set(pulled.id, Math.min(CARD.maxStars, prev + 1))
+        return [{ key: `${pulled.id}-${idx}`, card: ownedCard, label }]
+      })
+      if (run.beaten > 0) haptics.success()
+      setRushModal({
+        season: game.season.index,
+        at,
+        run,
+        lineup: game.lineup,
+        selectedBattle: Math.max(0, run.battles.length - 1),
+        rewards,
+      })
+    } finally {
+      setRunningRush(false)
+    }
   }
 
   const selectedCard = selectedRole ? lineupByRole.get(selectedRole) : undefined
@@ -185,34 +272,55 @@ export function Team() {
             )}
           </button>
 
+          {bossRushReady && (
+            <button
+              type="button"
+              disabled={runningRush}
+              onClick={() => void runBossRush()}
+              className="chunky flex w-full items-center gap-3 rounded-[18px] bg-attention px-4 py-3.5 text-left text-on-pastel [--lip:#d9be55]"
+            >
+              <Crown size={22} weight="duotone" className="shrink-0" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <div className="font-display font-black">Boss Rush</div>
+                <div className="truncate text-xs font-bold opacity-80">
+                  Season {game.season.index + 1} · {game.beatenBosses} {game.beatenBosses === 1 ? 'boss' : 'bosses'} · Rare+ pulls
+                </div>
+              </div>
+              <span className="chip shrink-0 bg-attention-chip">Fight</span>
+            </button>
+          )}
+
           <button
             type="button"
-            disabled
-            aria-disabled="true"
-            className="row flex w-full cursor-default items-center gap-3 px-4 py-3.5 text-left opacity-55"
+            onClick={() => void runEndless()}
+            className="row press flex w-full items-center gap-3 px-4 py-3.5 text-left"
           >
             <TrendUp size={20} weight="regular" className="shrink-0 text-muted" />
             <div className="min-w-0 flex-1">
               <div className="font-extrabold">Endless Climb</div>
-              <div className="truncate text-xs font-semibold text-muted">
-                {settings.endlessBest ? `Best floor ${settings.endlessBest} · Coming soon` : 'Coming soon'}
+              <div className="tabular truncate text-xs font-semibold text-muted">
+                {settings.endlessBest ? `Best floor ${settings.endlessBest}` : 'Climb until your first loss'}
               </div>
             </div>
+            <span className="shrink-0 text-xs font-extrabold text-muted underline underline-offset-3">Climb</span>
           </button>
 
           <button
             type="button"
-            disabled
-            aria-disabled="true"
-            className="row flex w-full cursor-default items-center gap-3 px-4 py-3.5 text-left opacity-55"
+            onClick={() => {
+              haptics.tap()
+              nav('/collection')
+            }}
+            className="row press flex w-full items-center gap-3 px-4 py-3.5 text-left"
           >
             <Cards size={20} weight="regular" className="shrink-0 text-muted" />
             <div className="min-w-0 flex-1">
               <div className="font-extrabold">Collection</div>
-              <div className="truncate text-xs font-semibold text-muted">
-                {game.owned.length}/36 collected · Coming soon
+              <div className="tabular truncate text-xs font-semibold text-muted">
+                {game.owned.length}/36 collected
               </div>
             </div>
+            <CaretRight size={18} weight="regular" className="shrink-0 text-muted" aria-hidden="true" />
           </button>
         </section>
       </div>
@@ -317,6 +425,134 @@ export function Team() {
             <BattlePlayback battle={lastBattle} onTrained={() => setReplayOpen(false)} />
           </div>
         )}
+      </Sheet>
+
+      {/* Endless Climb sheet */}
+      <Sheet open={endlessModal != null} onClose={() => setEndlessModal(null)} title="Endless Climb">
+        {endlessModal && (() => {
+          const { run, lineup, best, isNewBest, at } = endlessModal
+          const finalFloor = run.finalBattle
+          const playbackBattle: CampaignBattle = {
+            dropId: `endless-${finalFloor.floor}`,
+            at,
+            world: finalFloor.world,
+            stage: finalFloor.stage,
+            lineup,
+            enemy: finalFloor.enemy,
+            crit: false,
+            result: finalFloor.result,
+          }
+          return (
+            <div className="min-h-0 space-y-3 overflow-y-auto pb-3">
+              <div className="row flex items-center justify-between gap-3 px-4 py-3.5">
+                <div>
+                  <div className="text-xs font-bold text-muted">Floor reached</div>
+                  <div className="tabular font-display text-[30px] leading-tight font-black">
+                    Floor {run.floor}
+                  </div>
+                  <div className="tabular text-xs font-bold text-muted">
+                    Best ever: Floor {best}
+                  </div>
+                </div>
+                {isNewBest && <span className="chip shrink-0 bg-healthy">New best</span>}
+              </div>
+
+              <BattlePlayback
+                battle={playbackBattle}
+                title={`Floor ${finalFloor.floor} · ${finalFloor.enemy.name}`}
+                enemyLevel={finalFloor.floor}
+                winText={`Floor ${finalFloor.floor} cleared`}
+                lossText={
+                  run.floor > 0
+                    ? `Cleared ${run.floor} ${run.floor === 1 ? 'floor' : 'floors'} · stopped by ${finalFloor.enemy.name}`
+                    : `Stopped on floor 1 by ${finalFloor.enemy.name}`
+                }
+              />
+            </div>
+          )
+        })()}
+      </Sheet>
+
+      {/* Boss Rush sheet */}
+      <Sheet open={rushModal != null} onClose={() => setRushModal(null)} title="Boss Rush">
+        {rushModal && (() => {
+          const { run, lineup, at, season, selectedBattle, rewards } = rushModal
+          const active = run.battles[selectedBattle]
+          const playbackBattle: CampaignBattle | undefined = active
+            ? {
+                dropId: `rush-${season}-${active.world}`,
+                at,
+                world: active.world,
+                stage: active.stage,
+                lineup,
+                enemy: active.enemy,
+                crit: false,
+                result: active.result,
+              }
+            : undefined
+          return (
+            <div className="min-h-0 space-y-3 overflow-y-auto pb-3">
+              <div className="row flex items-center justify-between gap-3 px-4 py-3.5">
+                <div>
+                  <div className="text-xs font-bold text-muted">Season {season + 1} Boss Rush</div>
+                  <div className="tabular font-display text-[26px] leading-tight font-black">
+                    {run.beaten}/{run.total} {run.total === 1 ? 'boss' : 'bosses'} beaten
+                  </div>
+                  <div className="text-xs font-bold text-muted">
+                    {run.beaten > 0
+                      ? `${run.beaten} Rare+ ${run.beaten === 1 ? 'pull' : 'pulls'} added to your collection`
+                      : 'Train up and try again next season'}
+                  </div>
+                </div>
+                {run.beaten > 0 && <span className="chip shrink-0 bg-healthy">+{run.beaten}</span>}
+              </div>
+
+              {rewards.length > 0 && (
+                <div>
+                  <h3 className="mb-2 text-sm">Rewards</h3>
+                  <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                    {rewards.map(({ key, card, label }) => (
+                      <div key={key} className="flex w-[144px] shrink-0 flex-col items-center gap-1.5">
+                        <div className="w-full">
+                          <Card card={card} />
+                        </div>
+                        <span className={`chip ${label === 'New!' ? 'bg-healthy' : 'bg-attention'}`}>
+                          {label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {run.battles.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {run.battles.map((b, idx) => (
+                    <button
+                      key={b.world}
+                      type="button"
+                      onClick={() => setRushModal({ ...rushModal, selectedBattle: idx })}
+                      className={`press rounded-xl px-3 py-1.5 text-xs font-extrabold ${
+                        idx === selectedBattle ? 'bg-text text-bg' : 'bg-surface text-muted'
+                      }`}
+                    >
+                      W{b.world} {b.enemy.name} · {b.result.won ? 'Win' : 'Loss'}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {playbackBattle && active && (
+                <BattlePlayback
+                  battle={playbackBattle}
+                  title={`World ${active.world} Boss · ${active.enemy.name}`}
+                  winText={`${active.enemy.name} defeated!`}
+                  lossText={`Stopped by ${active.enemy.name}`}
+                />
+              )}
+            </div>
+          )
+        })()}
       </Sheet>
     </div>
   )

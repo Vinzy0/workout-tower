@@ -15,6 +15,7 @@ import { Onboarding } from './screens/Onboarding'
 import { Profile } from './screens/Profile'
 import { LiftStats, Stats } from './screens/Stats'
 import { Workout } from './screens/Workout'
+import { Collection } from './screens/Collection'
 import { Done } from './screens/Done'
 import { DropReveal } from './screens/DropReveal'
 import { SeasonRecap, SeasonRecapOnOpen } from './screens/SeasonRecap'
@@ -40,6 +41,7 @@ export function App() {
           <Route path="/workout/:id" element={<Workout />} />
           <Route path="/done/:id" element={<Done />} />
           <Route path="/drop/:id" element={<DropReveal />} />
+          <Route path="/collection" element={<Collection />} />
           <Route path="/season-recap/:index" element={<SeasonRecap />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Navigate to="/profile" replace />} />

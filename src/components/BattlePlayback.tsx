@@ -12,9 +12,17 @@ type RenderedProjectile = ProjectileSpec & { fromX: number; fromY: number; toX: 
 
 export function BattlePlayback({
   battle,
+  title,
+  enemyLevel,
+  winText,
+  lossText,
   onTrained,
 }: {
   battle: CampaignBattle
+  title?: string
+  enemyLevel?: number
+  winText?: string
+  lossText?: string
   onTrained?: () => void
 }) {
   const [run, setRun] = useState(0)
@@ -22,6 +30,10 @@ export function BattlePlayback({
     <BattleArena
       key={`${battle.dropId}-${battle.at}-${run}`}
       battle={battle}
+      title={title}
+      enemyLevel={enemyLevel}
+      winText={winText}
+      lossText={lossText}
       onReplay={() => setRun((n) => n + 1)}
       onTrained={onTrained}
     />
@@ -30,10 +42,18 @@ export function BattlePlayback({
 
 function BattleArena({
   battle,
+  title,
+  enemyLevel: enemyLevelOverride,
+  winText,
+  lossText,
   onReplay,
   onTrained,
 }: {
   battle: CampaignBattle
+  title?: string
+  enemyLevel?: number
+  winText?: string
+  lossText?: string
   onReplay: () => void
   onTrained?: () => void
 }) {
@@ -57,7 +77,7 @@ function BattleArena({
   const displayedProjectiles = activeStep && projectiles?.stepId === activeStep.id ? projectiles.items : []
   const guardFlashId = activeStep && guardFlash?.stepId === activeStep.id ? guardFlash.cardId : null
   const enemyStunned = Boolean(activeStep?.stunEnemy)
-  const enemyLevel = (battle.world - 1) * BOSS_STAGE + battle.stage
+  const enemyLevel = enemyLevelOverride ?? (battle.world - 1) * BOSS_STAGE + battle.stage
 
   const setUnitRef = (id: string) => (el: HTMLDivElement | null) => {
     if (el) unitRefs.current.set(id, el)
@@ -182,7 +202,7 @@ function BattleArena({
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-extrabold text-muted">
-            World {battle.world} · stage {battle.world}-{battle.stage}
+            {title ?? `World ${battle.world} · stage ${battle.world}-${battle.stage}`}
             {battle.crit ? ' · PR crit' : ''}
           </p>
         </div>
@@ -290,16 +310,16 @@ function BattleArena({
         <div className="mt-3 pt-1 text-center">
           {battle.result.won ? (
             <p className="text-sm font-extrabold">
-              {battle.enemy.boss
+              {winText ?? (battle.enemy.boss
                 ? `${battle.enemy.name} defeated!`
-                : `Stage ${battle.world}-${battle.stage} cleared`}
+                : `Stage ${battle.world}-${battle.stage} cleared`)}
               {plan.truncated && (
                 <span className="ml-1 text-xs font-bold text-muted">({plan.totalTurns} turns)</span>
               )}
             </p>
           ) : (
             <div>
-              {battle.lossReason && (
+              {battle.lossReason ? (
                 <>
                   <p className="text-sm font-extrabold">{battle.lossReason.message}</p>
                   {battle.lossReason.trainMuscle ? (
@@ -318,7 +338,9 @@ function BattleArena({
                     <p className="mt-1.5 text-xs font-bold text-muted">Coming up in your next drops.</p>
                   )}
                 </>
-              )}
+              ) : lossText ? (
+                <p className="text-sm font-extrabold">{lossText}</p>
+              ) : null}
             </div>
           )}
         </div>

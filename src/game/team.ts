@@ -9,7 +9,15 @@ import { CARDS, STARTERS, type Card } from './cards'
 
 export type OwnedCard = Card & { stars: number; era: number }
 export type TeamCard = OwnedCard & CombatCard & { level: number; tired: boolean }
-export type Pull = { dropId: string; extra: boolean; card: OwnedCard; isNew: boolean; bonusLevel: boolean }
+export type Pull = {
+  dropId: string
+  at: number
+  extra: boolean
+  source?: 'drop' | 'boss-rush'
+  card: OwnedCard
+  isNew: boolean
+  bonusLevel: boolean
+}
 export type LossReason = { role: Role; level: number; message: string; muscles: readonly Muscle[]; trainMuscle?: Muscle }
 export type CampaignBattle = {
   dropId: string; at: number; world: number; stage: number; lineup: TeamCard[]
@@ -18,7 +26,7 @@ export type CampaignBattle = {
 export type GameState = ReturnType<typeof deriveGame>
 export type PullPreview = { card: TeamCard; isNew: boolean; bonusLevel: boolean; label: 'New!' | '+1 star' | '+1 level' }
 
-type GameSettings = Pick<Settings, 'team' | 'dropSeed' | 'gear'>
+export type GameSettings = Pick<Settings, 'team' | 'dropSeed' | 'gear' | 'bossRush'>
 const DAY_MS = 24 * 60 * 60 * 1000
 const eraMult = (era: number) => 1 + CARD.eraStep * (era - 1)
 const starMult = (stars: number) => 1 + CARD.starStep * (stars - 1)
@@ -33,6 +41,16 @@ export function pullCard(dropId: string, muscles: readonly Muscle[], rarity: Rar
   const role = pick(roles, rng(`${dropId}|pull`))
   const candidates = CARDS.filter((card) => card.role === role && card.rarity === rarity)
   return pick(candidates, rng(`${dropId}|style`))
+}
+
+/** Deterministic Boss Rush reward pull (PRD 2.14): rarity at least rare, role seeded from dropSeed|rush|season|i. */
+export function bossRushPull(dropSeed: string, season: number, index: number): Card {
+  const seed = `${dropSeed}|rush|${season}|${index}`
+  const role = pick(DEFAULT_ORDER, rng(seed))
+  const roll = Math.floor(rng(`${seed}|rarity`)() * 100)
+  const rarity: Rarity = roll >= 97 ? 'legendary' : roll >= 82 ? 'epic' : 'rare'
+  const candidates = CARDS.filter((card) => card.role === role && card.rarity === rarity)
+  return pick(candidates, rng(`${seed}|style`))
 }
 
 const LOSS_TRAINING = {
@@ -78,8 +96,10 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
   let world = 1
   let stage = 1
 
-  const collect = (drop: Drop, extra = false) => {
-    const card = pullCard(extra ? `${drop.id}|bonus` : drop.id, drop.muscles, drop.rarity)
+  const collectCard = (
+    card: Card | undefined,
+    meta: { dropId: string; at: number; extra: boolean; source?: 'drop' | 'boss-rush' },
+  ) => {
     if (!card) return
     const prior = owned.get(card.id)
     const bonusLevel = prior?.stars === CARD.maxStars
@@ -87,7 +107,12 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
     owned.set(card.id, copy)
     if (bonusLevel) levels[card.role]++
     if (score(copy) >= score(defaults[card.role])) defaults[card.role] = copy
-    pulls.push({ dropId: drop.id, extra, card: copy, isNew: !prior, bonusLevel })
+    pulls.push({ ...meta, card: copy, isNew: !prior, bonusLevel })
+  }
+
+  const collect = (drop: Drop & { clearedAt: number }, extra = false) => {
+    const card = pullCard(extra ? `${drop.id}|bonus` : drop.id, drop.muscles, drop.rarity)
+    collectCard(card, { dropId: drop.id, at: drop.clearedAt, extra, source: 'drop' })
   }
 
   const tiredAt = (at: number) => Object.fromEntries(DEFAULT_ORDER.map((role) => [role,
@@ -121,7 +146,41 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
     }
   }
 
-  for (const drop of cleared) {
+  type TimelineEvent =
+    | { kind: 'drop'; at: number; drop: Drop & { clearedAt: number } }
+    | { kind: 'rush'; at: number; seasonIndex: number; beaten: number }
+
+  const rushEvents: TimelineEvent[] = Object.entries(settings.bossRush ?? {}).flatMap(([key, entry]) => {
+    if (!/^\d+$/.test(key) || !entry || entry.beaten <= 0 || entry.at > now) return []
+    return [{ kind: 'rush', at: entry.at, seasonIndex: Number(key), beaten: entry.beaten }]
+  })
+
+  const timeline: TimelineEvent[] = [
+    ...cleared.map((drop): TimelineEvent => ({ kind: 'drop', at: drop.clearedAt, drop })),
+    ...rushEvents,
+  ].sort((a, b) => {
+    if (a.at !== b.at) return a.at - b.at
+    if (a.kind !== b.kind) return a.kind === 'drop' ? -1 : 1
+    if (a.kind === 'drop' && b.kind === 'drop') return a.drop.id < b.drop.id ? -1 : a.drop.id > b.drop.id ? 1 : 0
+    if (a.kind === 'rush' && b.kind === 'rush') return a.seasonIndex - b.seasonIndex
+    return 0
+  })
+
+  for (const event of timeline) {
+    if (event.kind === 'rush') {
+      advanceWorld(event.at)
+      for (let i = 0; i < event.beaten; i++) {
+        collectCard(bossRushPull(settings.dropSeed ?? '', event.seasonIndex, i), {
+          dropId: `rush:${event.seasonIndex}:${i}`,
+          at: event.at,
+          extra: false,
+          source: 'boss-rush',
+        })
+      }
+      continue
+    }
+
+    const { drop } = event
     const at = drop.clearedAt
     advanceWorld(at)
     for (const muscle of drop.muscles) {
@@ -155,9 +214,10 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
   const victoryLap = stage > BOSS_STAGE
   const bossGate = stage === BOSS_STAGE && now >= opensAt(world + 1)
   const enemy = victoryLap ? undefined : effectiveEnemy(enemyFor(world, stage))
+  const beatenBosses = victoryLap ? world : world - 1
   return {
     owned: [...owned.values()].map(statsFor), levels, tired, lineup, season, world, stage,
-    victoryLap, bossGate, enemy, pulls, battles,
+    victoryLap, bossGate, enemy, beatenBosses, pulls, battles,
   }
 }
 
