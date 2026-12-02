@@ -65,6 +65,27 @@ export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legend
 
 export type Combo = 'upper-jackpot' | 'leg-day' | 'the-pump'
 
+export type DropKind = 'scheduled' | 'summon' | 'focus'
+
+export type Drop = {
+  id: string
+  kind: DropKind
+  day: string // 'YYYY-MM-DD' local: the scheduled day, or the day it was summoned
+  openedAt: number // crate opened (ms)
+  muscles: Muscle[] // drawn order, length = exerciseIds.length
+  exerciseIds: string[] // library ids, same order as muscles
+  sets: number // target sets per exercise
+  focus?: Muscle // focus drops only
+  rarity: Rarity // 'common' until rarity ships
+  combo?: Combo
+  sessionId?: string // set when the session is created
+  clearedAt?: number // set at Finish when every exercise has >= 1 set
+  partial?: boolean // finished but not every exercise logged
+  prs?: string[] // exercise ids with a PR, set at Finish
+  updatedAt: number
+  deleted?: boolean
+}
+
 export type Settings = {
   id: 'settings'
   unit: Unit

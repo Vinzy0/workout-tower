@@ -651,10 +651,10 @@ No AI and no server. External touchpoints:
 - [x] `poolFor(muscle, gear)` helper + test: counts per muscle match 2.1 with all gear on
 
 **Sprint 2: Drop engine (pure logic)** (depends on 1)
-- [ ] `core/rng.ts` + tests (same seed = same output)
-- [ ] `scheduleFor(weekStart, goal, dropSeed)` + tests (N days, non-adjacent when N <= 4, deterministic)
-- [ ] `deriveBag(clearedDrops)` + `drawDrop(...)` with cooldown, wildcard, focus, compound rule + tests (every muscle once per bag, no repeats in a drop, cooldown respected across bag boundaries, compound present)
-- [ ] `dropSize(height, isFirstDrop)` + test
+- [x] `core/rng.ts` + tests (same seed = same output)
+- [x] `scheduleFor(weekStart, goal, dropSeed)` + tests (N days, non-adjacent when N <= 4, deterministic)
+- [x] `deriveBag(clearedDrops)` + `drawDrop(...)` with cooldown, wildcard, focus, compound rule + tests (every muscle once per bag, no repeats in a drop, cooldown respected across bag boundaries, compound present)
+- [x] `dropSize(height, isFirstDrop)` + test
 
 **Sprint 3: Drop storage and sync** (depends on 2)
 - [ ] `Drop` type, Dexie version 3, storage API
@@ -824,3 +824,14 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 1: the 13 NEW items got equipment, emoji, default weight/reps and a one-line description picked to match their neighbours; existing defaults are unchanged.
 - Sprint 1: `pool: false` items still show in the PresetEditor library (free workouts), grouped under their muscle.
 - Sprint 1: `addToPreset` copies only `Exercise` fields from a library item, so muscle/pool data stays in code, not the DB.
+- Sprint 2: `Drop` and `DropKind` (Section 5, verbatim) were added to `core/types.ts` now because `deriveBag` reads drops; Dexie and the storage API stay in Sprint 3.
+- Sprint 2 (orchestrator): a muscle with zero pool candidates for the owned gear is ineligible at draw time, like cooldown (skipped, stays in the bag); the wildcard never resolves to it.
+- Sprint 2: if gear leaves fewer than `n` eligible muscles, the drop is dealt short rather than breaking cooldown (with no gear at all, size-4 drops alternate 4, 2). The compound rule is skipped if no drawn muscle has a compound for the owned gear.
+- Sprint 2: 2.3's greedy walk can stall at 3 days when N = 4, but the Sprint 2 test needs no adjacent days for N <= 4. Mon/Wed/Fri/Sun is the only such set, so N = 4 falls back to it when the walk stalls (in practice Grind is almost always Mon/Wed/Fri/Sun). One line in `scheduleFor` to change if random Grind days matter more than spacing.
+- Sprint 2: `scheduleFor` returns `'YYYY-MM-DD'` strings (same format as `Drop.day`); `isoDate(t)` lives in `core/drops.ts`.
+- Sprint 2: `deriveBag(drops, dropSeed)` takes the seed (bag order needs it) and filters to cleared, non-deleted drops itself, ordered by `clearedAt` then `id`.
+- Sprint 2: bags are numbered from 0. Bag state is the undrawn slots of the open bags, oldest first, plus the next bag index and the cooldown muscles. Replay takes, for each recorded muscle, the first slot that is that muscle or the wildcard (just the muscle for a focus pick), which matches the draw exactly.
+- Sprint 2: the compound swap picks among that muscle's compound candidates with the same seed (`dropId + '|ex|' + muscle`).
+- Sprint 2: a focus muscle on cooldown or with no candidates throws (the Focus sheet must not offer it). If its slot is not in the open bags, it is taken from the next bag.
+- Sprint 2: "first drop ever: 1 set" applies only at streak height 0 to 1, as the table row says.
+- Sprint 2: `drawDrop` also returns the bag as it will be once the drop clears; the tests check that it equals `deriveBag` replaying the drop.
