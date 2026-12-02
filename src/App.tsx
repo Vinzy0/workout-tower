@@ -17,6 +17,7 @@ import { LiftStats, Stats } from './screens/Stats'
 import { Workout } from './screens/Workout'
 import { Done } from './screens/Done'
 import { DropReveal } from './screens/DropReveal'
+import { SeasonRecap, SeasonRecapOnOpen } from './screens/SeasonRecap'
 
 // HashRouter: works from GitHub Pages subpaths and Capacitor's local server alike.
 export function App() {
@@ -24,6 +25,7 @@ export function App() {
   useEffect(() => setSoundEnabled(sound !== false), [sound])
   return (
     <HashRouter>
+      <SeasonRecapOnOpen />
       <div className="mx-auto h-full max-w-[480px]">
         <Routes>
           <Route element={<TabsLayout />}>
@@ -36,6 +38,7 @@ export function App() {
           <Route path="/workout/:id" element={<Workout />} />
           <Route path="/done/:id" element={<Done />} />
           <Route path="/drop/:id" element={<DropReveal />} />
+          <Route path="/season-recap/:index" element={<SeasonRecap />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Navigate to="/profile" replace />} />
           <Route path="/welcome" element={<Onboarding />} />

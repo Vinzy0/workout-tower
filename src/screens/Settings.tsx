@@ -1,14 +1,16 @@
-import { Check } from '@phosphor-icons/react'
+import { CaretRight, Check } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { backupNow, restoreFromText, type BackupState } from '../backup'
 import { ask } from '../components/ask'
 import { toast } from '../components/toast'
 import { Segmented } from '../components/ui'
-import { GEAR_LABEL, goalOf, MODE_LABEL, MODE_NOTE, modeOf } from '../core/muscles'
+import { rotationFor, SEASON_WEEKS } from '../core/drops'
+import { GEAR_LABEL, goalOf, MODE_LABEL, MODE_NOTE, modeOf, MUSCLE_LABEL } from '../core/muscles'
 import { notificationTime } from '../core/notifications'
 import { goalAt, nextMonday } from '../core/tower'
-import { GEAR, MODES, type Settings } from '../core/types'
+import { GEAR, MODES, MUSCLES, type Settings } from '../core/types'
 import { auth } from '../platform/auth'
 import { notifications } from '../platform/notifications'
 import { share } from '../platform/share'
@@ -16,6 +18,7 @@ import { sound } from '../platform/sound'
 import { storage } from '../platform/storage'
 import { widget } from '../platform/widget'
 import { DriveSection } from './DriveSection'
+import { useCurrentSeason } from './useCurrentSeason'
 
 /** All settings, shown inline on the Profile page (one tap from the Tower). */
 export function SettingsSections() {
@@ -28,6 +31,7 @@ export function SettingsSections() {
 
   return (
     <div className="space-y-6">
+      <SeasonSection settings={settings} />
       <Section title="Mode" hint={`${MODE_NOTE[modeOf(next)]}.${next !== cur ? ' Starts Monday.' : ''}`}>
         <Segmented options={MODES} value={modeOf(next)} format={(m) => MODE_LABEL[m]} onChange={(m) => goalOf(m) !== next && storage.setGoal(goalOf(m))} />
       </Section>
@@ -93,6 +97,33 @@ export function SettingsSections() {
         </button>
       </Section>
     </div>
+  )
+}
+
+function SeasonSection({ settings }: { settings: Settings }) {
+  const season = useCurrentSeason(useLiveQuery(storage.listDrops))
+  const { dropSeed, gear } = settings
+  if (!season || !dropSeed) return null
+  const { index, week } = season
+  const rotation = MUSCLES.map((muscle) => ({ muscle, exercises: rotationFor(muscle, dropSeed, index, gear) }))
+  return (
+    <Section title={`Season ${index + 1}: week ${week} of ${SEASON_WEEKS}`} hint="Exercises in this season’s drops">
+      <div className="space-y-2">
+        {index > 0 && (
+          <Link to={`/season-recap/${index - 1}`} state={{ fromApp: true }} className="row press flex min-h-12 items-center justify-between gap-2 px-4 font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:active:transform-none">
+            Season {index} recap <CaretRight size={18} aria-hidden="true" />
+          </Link>
+        )}
+        <dl className="space-y-1">
+          {rotation.filter(({ exercises }) => exercises.length).map(({ muscle, exercises }) => (
+            <div key={muscle} className="rounded-xl bg-surface px-4 py-2.5">
+              <dt className="text-xs font-bold text-muted">{MUSCLE_LABEL[muscle]}</dt>
+              <dd className="text-sm font-extrabold">{exercises.map((exercise) => exercise.name).join(' · ')}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Section>
   )
 }
 

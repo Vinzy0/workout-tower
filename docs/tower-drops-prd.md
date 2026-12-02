@@ -702,9 +702,9 @@ No AI and no server. External touchpoints:
 - [x] Done screen loot line
 
 **Sprint 10: Seasons** (depends on 9)
-- [ ] `seasonOf`, `rotationFor` + tests (1 compound per muscle that has one, avoids last season's picks)
-- [ ] `drawDrop` uses the rotation; Profile season card
-- [ ] Season recap screen (first open of a new season, also in Profile): drops cleared, total sets, PRs, most and least trained muscle; v3 adds best pull and world reached; Share as text
+- [x] `seasonOf`, `rotationFor` + tests (1 compound per muscle that has one, avoids last season's picks)
+- [x] `drawDrop` uses the rotation; Profile season card
+- [x] Season recap screen (first open of a new season, also in Profile): drops cleared, total sets, PRs, most and least trained muscle; v3 adds best pull and world reached; Share as text
 
 **Sprint 11: Form videos and easier versions** (depends on 1)
 - [ ] Find and verify a MuscleWiki URL for all 50 pool exercises; YouTube fallback where none
@@ -866,3 +866,10 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 9: The legendary pulse follows the fifth shake. The combo banner enters above Start after the last card lands, so it stays visible while the cards scroll.
 - Sprint 9: Done shows `Loot earned · {rarity}` on a saved clear.
 - Sprint 8: CI builds the APK on workflow_dispatch for any branch, but publishes the "apk" release only from main, so feature-branch checks never replace Tower.apk.
+- Sprint 10 (orchestrator): The compound rule takes priority. Each slot prefers candidates the previous season did not use and repeats only when that slot has no unused candidate. The other slot uses non-compounds when available, so chest's DB fly may repeat every season.
+- Sprint 10 (orchestrator): Each muscle rotates up to two exercises from its gear-filtered `poolFor`. Profile shows the resulting list even when it contains fewer than 16 exercises. A muscle with an empty rotation stays in the bag and is ineligible to draw.
+- Sprint 10: The epoch uses the earliest non-deleted drop's opening week, including open and partial drops. Before the first live drop, Profile previews Season 1, week 1. Gear changes rederive the rotation from the current gear and existing drops retain their recorded exercises.
+- Sprint 10: The sixth recap stat is muscles trained, counted as distinct muscles with logged sets. Recap stats use the finish date of drop workouts and include partials for sets and PRs. Muscle rankings use set counts and show ties, including zero-set muscles in the least-trained ranking when any muscle was trained.
+- Sprint 10: The recap uses one sage tile for drops cleared and five neutral tiles in a single scrolling column to stay within the three-pastel limit.
+- Sprint 10: First open includes resuming the app. A device-local marker keyed by the rollover's start week opens the immediately preceding recap once. Profile links to the most recently completed season.
+- Sprint 10: Share uses plain text via Web Share when available and saves a `.txt` file through `platform/share.ts` on platforms without Web Share.

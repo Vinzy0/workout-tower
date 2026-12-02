@@ -1,8 +1,8 @@
-import { poolFor } from './library'
+import { poolFor, type LibraryExercise } from './library'
 import { COMBOS } from './muscles'
 import { pick, rng, shuffle } from './rng'
 import { performed } from './stats'
-import { weekStart } from './tower'
+import { addWeeks, weekStart } from './tower'
 import { GEAR, MUSCLES, RARITIES, type Combo, type Drop, type Gear, type Muscle, type Session } from './types'
 
 /** Local 'YYYY-MM-DD'. */
@@ -28,6 +28,39 @@ export function dropSize(height: number, isFirstDrop: boolean): { exercises: num
   if (height >= 8) return { exercises: 4, sets: 3 }
   if (height >= 4) return { exercises: 3, sets: 3 }
   return { exercises: 3, sets: isFirstDrop && height <= 1 ? 1 : 2 }
+}
+
+export const SEASON_WEEKS = 6
+
+/** The season on a local calendar date, starting from the first live drop's week. */
+export function seasonOf(drops: readonly Pick<Drop, 'openedAt' | 'deleted'>[], now: number) {
+  let first = Infinity
+  for (const drop of drops) if (!drop.deleted) first = Math.min(first, drop.openedAt)
+  const epoch = weekStart(first === Infinity ? now : first)
+  // The elapsed time between local Mondays can differ by an hour across DST.
+  const weeks = Math.max(0, Math.round((weekStart(now) - epoch) / (7 * 86400000)))
+  const index = Math.floor(weeks / SEASON_WEEKS)
+  return { epoch, index, week: weeks % SEASON_WEEKS + 1, start: addWeeks(epoch, index * SEASON_WEEKS) }
+}
+
+/** A muscle's rotation, replayed under the current gear so each season can avoid the previous picks. */
+export function rotationFor(muscle: Muscle, dropSeed: string, season: number, gear: Gear[] = GEAR): LibraryExercise[] {
+  const pool = poolFor(muscle, gear)
+  if (pool.length < 2) return pool
+  const compounds = pool.filter((e) => e.compound)
+  const isolations = pool.filter((e) => !e.compound)
+  let previous: LibraryExercise[] = []
+  for (let s = 0; s <= season; s++) {
+    const rand = rng(`${dropSeed}|season|${s}|${muscle}`)
+    const choose = (slot: LibraryExercise[]) => {
+      const unused = slot.filter((e) => !previous.includes(e))
+      return pick(unused.length ? unused : slot, rand)
+    }
+    const first = choose(compounds.length ? compounds : pool)
+    const others = compounds.length && isolations.length ? isolations : pool.filter((e) => e !== first)
+    previous = [first, choose(others)]
+  }
+  return previous
 }
 
 export function comboFor(muscles: readonly Muscle[]): Combo | undefined {
@@ -103,12 +136,13 @@ export function deriveBag(drops: BagDrop[], dropSeed: string): Bag {
  * Deals `size` muscles from the bag and one exercise each (PRD 2.4). Pure: `bag` is not changed;
  * the returned `bag` is the state once this drop clears, and `wild` (store it on the drop) is what the wildcard became.
  */
-export function drawDrop(bag: Bag, dropId: string, size: number, opts: { gear?: Gear[]; focus?: Muscle } = {}) {
-  const { gear = GEAR, focus } = opts
+export function drawDrop(bag: Bag, dropId: string, size: number, opts: { gear?: Gear[]; focus?: Muscle; season?: number } = {}) {
+  const { gear = GEAR, focus, season = 0 } = opts
+  const rotations = new Map(MUSCLES.map((m) => [m, rotationFor(m, bag.seed, season, gear)]))
   const b: Bag = { ...bag, slots: [...bag.slots] }
   const muscles: Muscle[] = []
-  // A muscle with no pool exercise for the owned gear is skipped like cooldown and stays in the bag.
-  const eligible = (m: Muscle) => !bag.cooldown.includes(m) && !muscles.includes(m) && poolFor(m, gear).length > 0
+  // Empty rotations are skipped like cooldown, so their muscles stay in the bag.
+  const eligible = (m: Muscle) => !bag.cooldown.includes(m) && !muscles.includes(m) && !!rotations.get(m)?.length
   if (focus) {
     if (!eligible(focus)) throw new Error(`Focus muscle ${focus} is not eligible`)
     take(b, (s) => s === focus)
@@ -122,10 +156,11 @@ export function drawDrop(bag: Bag, dropId: string, size: number, opts: { gear?: 
     if (s !== 'wildcard') muscles.push(s)
     else muscles.push((wild = pick(MUSCLES.filter(eligible), rng(`${dropId}|wild`))))
   }
-  const exercises = muscles.map((m) => pick(poolFor(m, gear), rng(`${dropId}|ex|${m}`)))
+  const candidates = muscles.map((m) => rotations.get(m)!)
+  const exercises = candidates.map((pool, i) => pick(pool, rng(`${dropId}|ex|${muscles[i]}`)))
   if (!exercises.some((e) => e.compound)) {
-    const i = muscles.findIndex((m) => poolFor(m, gear).some((e) => e.compound))
-    if (i >= 0) exercises[i] = pick(poolFor(muscles[i], gear).filter((e) => e.compound), rng(`${dropId}|ex|${muscles[i]}`))
+    const i = candidates.findIndex((pool) => pool.some((e) => e.compound))
+    if (i >= 0) exercises[i] = pick(candidates[i].filter((e) => e.compound), rng(`${dropId}|ex|${muscles[i]}`))
   }
   return { muscles, exerciseIds: exercises.map((e) => e.id), wild, bag: { ...b, cooldown: muscles } }
 }
