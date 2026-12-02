@@ -79,8 +79,9 @@ export type Drop = {
   sets: number // target sets per exercise
   focus?: Muscle // focus drops only
   wild?: Muscle // what the bag's wildcard resolved to, if this drop drew it
-  rarity: Rarity // 'common' until rarity ships
+  rarity: Rarity
   combo?: Combo
+  golden?: boolean // absent on drops opened before Sprint 9
   sessionId?: string // set when the session is created
   clearedAt?: number // set at Finish when every exercise has >= 1 set
   partial?: boolean // finished but not every exercise logged

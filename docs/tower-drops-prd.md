@@ -544,8 +544,9 @@ export type Drop = {
   exerciseIds: string[]       // library ids, same order as muscles
   sets: number                // target sets per exercise (2.2 table)
   focus?: Muscle              // focus drops only
-  rarity: Rarity              // 'common' until Sprint 9 ships
+  rarity: Rarity              // set at open; older drops are 'common'
   combo?: Combo
+  golden?: boolean           // set at open; absent on pre-Sprint 9 drops
   sessionId?: string          // set when the session is created
   clearedAt?: number          // set at Finish when every exercise has >= 1 set
   partial?: boolean           // finished but not every exercise logged
@@ -695,10 +696,10 @@ No AI and no server. External touchpoints:
 ### v2: Loot
 
 **Sprint 9: Rarity, pity, combos** (depends on 6)
-- [ ] `rarityFor` (floors, pity, luck roll, scheduled bonus) + `comboFor` + tests
-- [ ] Crate shake count, seam color and card frames by rarity; combo banner
-- [ ] Golden drop (5%, epic floor, gold crate)
-- [ ] Done screen loot line
+- [x] `rarityFor` (floors, pity, luck roll, scheduled bonus) + `comboFor` + tests
+- [x] Crate shake count, seam color and card frames by rarity; combo banner
+- [x] Golden drop (5%, epic floor, gold crate)
+- [x] Done screen loot line
 
 **Sprint 10: Seasons** (depends on 9)
 - [ ] `seasonOf`, `rotationFor` + tests (1 compound per muscle that has one, avoids last season's picks)
@@ -861,3 +862,6 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 7: The 14-day window starts today in local time and counts today's reminder only before `notifyAt`. The automatic prompt is tracked per device and runs after the first local clear with notifications installed, unless Profile already requested it. Reminders can fire during idle with inexact alarms. Partial drops stay eligible under the cleared-only filter, and notification taps use the normal Home state.
 - Sprint 8 (orchestrator): Call `setRegisteredWidgets({ widgets: ['com.vinzy0.tower.DropWidget'] })` on every app start, once per process, before `reloadAllTimelines()` or `requestWidget()` because the plugin keeps providers in memory. `settings.widgetRegistered` records the first successful registration only.
 - Sprint 8 (orchestrator): Implement the widget in `android/app/src/main/java/com/vinzy0/tower/DropWidget.java` because the Android app uses Java. The widget follows the behavior in 2.9.
+- Sprint 9: `Drop.golden?: boolean` stores the crate's golden roll alongside rarity and combo. Older drops keep their stored common rarity and count toward pity if cleared.
+- Sprint 9: The legendary pulse follows the fifth shake. The combo banner enters above Start after the last card lands, so it stays visible while the cards scroll.
+- Sprint 9: Done shows `Loot earned · {rarity}` on a saved clear.

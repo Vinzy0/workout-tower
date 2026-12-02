@@ -1,5 +1,5 @@
 // App actions on top of the storage interface. No platform APIs here.
-import { deriveBag, drawDrop, dropSize, isOpen, isoDate } from './core/drops'
+import { deriveBag, drawDrop, dropSize, isOpen, isoDate, rarityFor } from './core/drops'
 import { LIBRARY } from './core/library'
 import { computeTower } from './core/tower'
 import type { Drop, DropKind, Entry, Exercise, Muscle, Preset, Session, SetEntry } from './core/types'
@@ -89,7 +89,8 @@ export async function openDrop(kind: DropKind, focus?: Muscle): Promise<Drop> {
   const size = dropSize(height, !drops.some((d) => d.clearedAt != null || d.partial))
   const id = newId()
   const { muscles, exerciseIds, wild } = drawDrop(deriveBag(drops, settings.dropSeed), id, size.exercises, { gear: settings.gear, focus })
-  const drop: Drop = { id, kind, day: isoDate(now), openedAt: now, muscles, exerciseIds, sets: size.sets, rarity: 'common', updatedAt: now }
+  const opened = { id, kind, openedAt: now, muscles }
+  const drop: Drop = { ...opened, ...rarityFor(opened, drops), day: isoDate(now), exerciseIds, sets: size.sets, updatedAt: now }
   if (focus) drop.focus = focus
   if (wild) drop.wild = wild
   await storage.putDrop(drop)

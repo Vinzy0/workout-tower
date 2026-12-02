@@ -1,7 +1,9 @@
 import { poolFor } from './library'
+import { COMBOS } from './muscles'
 import { pick, rng, shuffle } from './rng'
 import { performed } from './stats'
-import { GEAR, MUSCLES, type Drop, type Gear, type Muscle, type Session } from './types'
+import { weekStart } from './tower'
+import { GEAR, MUSCLES, RARITIES, type Combo, type Drop, type Gear, type Muscle, type Session } from './types'
 
 /** Local 'YYYY-MM-DD'. */
 export function isoDate(t: number): string {
@@ -26,6 +28,38 @@ export function dropSize(height: number, isFirstDrop: boolean): { exercises: num
   if (height >= 8) return { exercises: 4, sets: 3 }
   if (height >= 4) return { exercises: 3, sets: 3 }
   return { exercises: 3, sets: isFirstDrop && height <= 1 ? 1 : 2 }
+}
+
+export function comboFor(muscles: readonly Muscle[]): Combo | undefined {
+  return COMBOS.find((combo) => combo.muscles.every((m) => muscles.includes(m)))?.id
+}
+
+const roll100 = (seed: string) => Math.floor(rng(seed)() * 100)
+export const isGolden = (dropId: string) => roll100(`${dropId}|golden`) < 5
+
+type RarityHistory = Pick<Drop, 'id' | 'clearedAt' | 'rarity' | 'deleted' | 'partial'>
+const WEEKLY_FLOORS = [1, 1, 2, 3, 4]
+const EPIC = RARITIES.indexOf('epic')
+
+/** The loot identity to store at open time (PRD 2.7). */
+export function rarityFor(drop: Pick<Drop, 'id' | 'kind' | 'openedAt' | 'muscles'>, history: readonly RarityHistory[]) {
+  const cleared = history.filter((d) =>
+    d.id !== drop.id && !d.deleted && !d.partial && d.clearedAt != null && d.clearedAt <= drop.openedAt,
+  )
+  const start = weekStart(drop.openedAt)
+  const clearedThisWeek = cleared.filter((d) => (d.clearedAt ?? 0) >= start).length
+  const lastSix = cleared
+    .sort((a, b) => (b.clearedAt ?? 0) - (a.clearedAt ?? 0) || b.id.localeCompare(a.id))
+    .slice(0, 6)
+  const pity = lastSix.length === 6 && lastSix.every((d) => RARITIES.indexOf(d.rarity) < EPIC)
+  const golden = isGolden(drop.id)
+  const combo = comboFor(drop.muscles)
+  const weeklyFloor = WEEKLY_FLOORS[Math.min(clearedThisWeek, WEEKLY_FLOORS.length - 1)]
+  const floor = pity || golden ? Math.max(weeklyFloor, EPIC) : weeklyFloor
+  const roll = roll100(`${drop.id}|rarity`) + (drop.kind === 'scheduled' ? 5 : 0)
+  const luck = roll >= 97 ? 2 : roll >= 82 ? 1 : 0
+  const rarity = RARITIES[Math.min(floor + luck + (combo ? 1 : 0), RARITIES.length - 1)]
+  return { rarity, combo, golden }
 }
 
 export type Slot = Muscle | 'wildcard'

@@ -1,4 +1,17 @@
-import { MODES, type Gear, type Mode, type Muscle } from './types'
+import { MODES, type Combo, type Gear, type Mode, type Muscle } from './types'
+
+// First match wins (PRD 2.7).
+export const COMBOS: readonly { id: Combo; muscles: readonly Muscle[] }[] = [
+  { id: 'upper-jackpot', muscles: ['chest', 'back', 'shoulders'] },
+  { id: 'leg-day', muscles: ['quads', 'hams', 'core'] },
+  { id: 'the-pump', muscles: ['biceps', 'triceps', 'shoulders'] },
+]
+
+export const COMBO_LABEL: Record<Combo, string> = {
+  'upper-jackpot': 'Upper Jackpot',
+  'leg-day': 'Leg Day',
+  'the-pump': 'The Pump',
+}
 
 export const MUSCLE_LABEL: Record<Muscle, string> = {
   chest: 'Chest',

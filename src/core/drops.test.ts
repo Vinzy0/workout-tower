@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   bagOrder,
+  comboFor,
   deriveBag,
   drawDrop,
   dropHeadline,
@@ -9,16 +10,18 @@ import {
   dropStatus,
   finishDrop,
   focusOptions,
+  isGolden,
   isOpen,
   isoDate,
   nextDropLine,
   outcomeLine,
+  rarityFor,
   scheduleFor,
   weekdayOf,
   type Bag,
 } from './drops'
 import { LIBRARY } from './library'
-import { GEAR, MUSCLES, type Drop, type Gear, type Muscle, type Session } from './types'
+import { GEAR, MUSCLES, type Combo, type Drop, type DropKind, type Gear, type Muscle, type Rarity, type Session } from './types'
 
 // 2026-01-05 is a Monday.
 const MON = new Date(2026, 0, 5).getTime()
@@ -98,6 +101,98 @@ describe('dropSize', () => {
     expect(dropSize(7, false)).toEqual({ exercises: 3, sets: 3 })
     expect(dropSize(8, false)).toEqual({ exercises: 4, sets: 3 })
     expect(dropSize(52, true)).toEqual({ exercises: 4, sets: 3 })
+  })
+})
+
+// IDs chosen against the real seeded RNG. #27 rolls 0 for luck and 33 for golden.
+const opening = (seed = 27, kind: DropKind = 'summon', muscles: Muscle[] = []) =>
+  ({ id: `rarity-test-${seed}`, kind, muscles, openedAt: MON + 60_000 })
+const clear = (clearedAt: number, rarity: Rarity = 'common') => ({ id: `clear-${clearedAt}`, clearedAt, rarity })
+const priorWeek = Array.from({ length: 6 }, (_, i) => clear(MON - i - 1, 'rare'))
+
+describe('rarityFor', () => {
+  it.each(['uncommon', 'uncommon', 'rare', 'epic', 'legendary', 'legendary'].map((rarity, i) => [i, rarity] as const))(
+    'uses the weekly floor after %i clears (%s)', (count, rarity) => {
+      const thisWeek = Array.from({ length: count }, (_, i) => clear(MON + i))
+      expect(rarityFor(opening(), thisWeek).rarity).toBe(rarity)
+    },
+  )
+
+  it('counts only live clears in the local week up to the open time', () => {
+    const drop = opening()
+    const history = [
+      clear(MON - 1), clear(MON), { ...clear(MON + 1), deleted: true },
+      { ...clear(MON + 2), clearedAt: undefined, partial: true },
+      { ...clear(MON + 3), clearedAt: undefined }, clear(drop.openedAt + 1),
+      { ...clear(drop.openedAt), id: drop.id },
+    ]
+    expect(rarityFor(drop, history).rarity).toBe('uncommon')
+    expect(rarityFor(drop, [...history, clear(MON + 4)]).rarity).toBe('rare')
+  })
+
+  it('raises the floor for the last six below epic across weeks, ignoring older and deleted clears', () => {
+    const olderEpic = clear(MON - 7, 'epic')
+    const deletedEpic = { ...clear(MON, 'epic'), deleted: true }
+    expect(rarityFor(opening(), [olderEpic, ...priorWeek, deletedEpic]).rarity).toBe('epic')
+  })
+
+  it('does not apply pity with only five clears or with epic or legendary in the most recent six', () => {
+    expect(rarityFor(opening(), priorWeek.slice(1)).rarity).toBe('uncommon')
+    for (const rarity of ['epic', 'legendary'] as const) {
+      expect(rarityFor(opening(), [...priorWeek, clear(MON, rarity)]).rarity).toBe('uncommon')
+    }
+  })
+
+  it.each([
+    [51, 'scheduled', 'uncommon'], // 76 + 5 = 81
+    [82, 'scheduled', 'rare'], // 77 + 5 = 82
+    [82, 'summon', 'uncommon'], // 77
+    [82, 'focus', 'uncommon'], // 77
+    [25, 'summon', 'uncommon'], // 81
+    [122, 'summon', 'rare'], // 82
+    [4, 'scheduled', 'rare'], // 91 + 5 = 96
+    [111, 'scheduled', 'epic'], // 92 + 5 = 97
+    [26, 'summon', 'rare'], // 96
+    [128, 'summon', 'epic'], // 97
+  ] as const)('uses the seeded threshold for #%i (%s → %s)', (seed, kind, rarity) => {
+    expect(rarityFor(opening(seed, kind), []).rarity).toBe(rarity)
+  })
+
+  it('adds one combo tier after luck and caps at legendary, retaining the combo', () => {
+    const drop = opening(128, 'scheduled', ['quads', 'hams', 'core'])
+    const thirdClear = [clear(MON), clear(MON + 1)]
+    expect(rarityFor(drop, [])).toMatchObject({ rarity: 'legendary', combo: 'leg-day' })
+    expect(rarityFor(drop, thirdClear)).toMatchObject({ rarity: 'legendary', combo: 'leg-day' })
+  })
+
+  it('sets the golden floor before luck and combo, and leaves a legendary floor intact', () => {
+    expect(isGolden('rarity-test-370')).toBe(true) // gold roll 4
+    expect(isGolden('rarity-test-11')).toBe(false) // gold roll 5
+    expect(rarityFor(opening(11), [])).toMatchObject({ rarity: 'uncommon', golden: false })
+    expect(rarityFor(opening(370), [])).toMatchObject({ rarity: 'epic', golden: true })
+    expect(rarityFor(opening(370, 'summon', ['back', 'shoulders', 'chest']), [])).toMatchObject({ rarity: 'legendary', golden: true })
+    expect(rarityFor(opening(240), [])).toMatchObject({ rarity: 'legendary', golden: true }) // luck roll 99
+    expect(rarityFor(opening(370), [0, 1, 2, 3].map((i) => clear(MON + i)))).toMatchObject({ rarity: 'legendary', golden: true })
+  })
+})
+
+describe('comboFor', () => {
+  const combos: [Combo, Muscle[]][] = [
+    ['upper-jackpot', ['shoulders', 'chest', 'back']],
+    ['leg-day', ['core', 'quads', 'hams']],
+    ['the-pump', ['triceps', 'shoulders', 'biceps']],
+  ]
+
+  it.each(combos)('matches %s only with all its muscles and adds one tier', (combo, muscles) => {
+    expect(comboFor(muscles)).toBe(combo)
+    expect(comboFor(muscles.slice(1))).toBeUndefined()
+    expect(rarityFor(opening(27, 'summon', muscles), [])).toMatchObject({ rarity: 'rare', combo })
+  })
+
+  it('uses the first listed match, once, regardless of muscle order', () => {
+    const [upper, legs, pump] = combos.map(([, muscles]) => muscles)
+    expect(comboFor([...pump, ...legs])).toBe('leg-day')
+    expect(rarityFor(opening(27, 'summon', [...pump, ...legs, ...upper]), [])).toMatchObject({ rarity: 'rare', combo: 'upper-jackpot' })
   })
 })
 

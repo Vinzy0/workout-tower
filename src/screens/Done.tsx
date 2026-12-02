@@ -92,6 +92,9 @@ export function Done() {
         </p>
 
         {out?.cleared && <span className="chip mt-3 bg-healthy px-2.5 py-1 text-sm">{outcomeLine(out)}</span>}
+        {out?.cleared && drop?.clearedAt != null && !drop.deleted && (
+          <p className="mt-1 text-sm font-bold text-muted">Loot earned · {drop.rarity}</p>
+        )}
         {out && !out.cleared && <p className="mt-3 text-sm font-bold text-muted">{outcomeLine(out)}</p>}
 
         <div className="stagger mt-5 grid w-full grid-cols-3 gap-2">
