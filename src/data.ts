@@ -20,8 +20,9 @@ export async function addToPreset(presetId: string, ids: string[]) {
     if (!existing || existing.deleted) {
       const lib = LIBRARY.find((l) => l.id === id)
       if (lib) {
-        const { group: _group, ...ex } = lib
-        await storage.putExercise({ ...ex, updatedAt: Date.now() })
+        // Copy only Exercise fields: muscle, pool and gear data stay in code.
+        const { name, emoji, stepSize, bodyweight, equipment, defaultWeight, defaultReps, defaultSets } = lib
+        await storage.putExercise({ id, name, emoji, stepSize, bodyweight, equipment, defaultWeight, defaultReps, defaultSets, updatedAt: Date.now() })
       }
     }
   }

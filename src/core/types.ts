@@ -52,7 +52,28 @@ export type Profile = { name?: string; bio?: string; avatar?: string } // avatar
 
 export type Picker = 'bottom' | 'side' // where the workout screen's exercise list sits
 
-export type Settings = { id: 'settings'; unit: Unit; sound?: boolean; picker?: Picker; profile?: Profile; updatedAt: number }
+export type Muscle = 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'quads' | 'hams' | 'core'
+export const MUSCLES: Muscle[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hams', 'core']
+
+export type Gear = 'dumbbells' | 'bench' | 'pulldown' | 'pullupBar' | 'dipStation' | 'abWheel'
+export const GEAR: Gear[] = ['dumbbells', 'bench', 'pulldown', 'pullupBar', 'dipStation', 'abWheel']
+
+export type Mode = 'chill' | 'steady' | 'grind' | 'hardcore' // goal 2 | 3 | 4 | 5
+
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
+export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary']
+
+export type Combo = 'upper-jackpot' | 'leg-day' | 'the-pump'
+
+export type Settings = {
+  id: 'settings'
+  unit: Unit
+  sound?: boolean
+  picker?: Picker
+  profile?: Profile
+  gear?: Gear[] // owned gear; missing = GEAR (all owned)
+  updatedAt: number
+}
 
 export type DataDump = {
   app: 'workout-tower'

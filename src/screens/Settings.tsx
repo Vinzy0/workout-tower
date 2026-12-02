@@ -1,10 +1,13 @@
+import { Check } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type ReactNode } from 'react'
 import { backupNow, restoreFromText, type BackupState } from '../backup'
 import { ask } from '../components/ask'
 import { toast } from '../components/toast'
 import { Segmented } from '../components/ui'
+import { GEAR_LABEL } from '../core/muscles'
 import { goalAt } from '../core/tower'
+import { GEAR } from '../core/types'
 import { auth } from '../platform/auth'
 import { share } from '../platform/share'
 import { sound } from '../platform/sound'
@@ -21,6 +24,31 @@ export function SettingsSections() {
     <div className="space-y-6">
       <Section title="Workouts per week" hint="Changing it only affects this week onward.">
         <Segmented options={[1, 2, 3, 4, 5, 6, 7] as const} value={goalAt(goals, Date.now()) as 1} onChange={(g) => storage.setGoal(g)} />
+      </Section>
+
+      <Section title="Gear" hint="Drops only pick moves you have the gear for.">
+        <div className="space-y-1">
+          {GEAR.map((g) => {
+            const owned = settings.gear ?? GEAR
+            const on = owned.includes(g)
+            return (
+              <button
+                key={g}
+                role="checkbox"
+                aria-checked={on}
+                onClick={() => storage.putSettings({ ...settings, gear: GEAR.filter((x) => (x === g ? !on : owned.includes(x))) })}
+                className="row press flex h-12 w-full items-center gap-3 px-4 text-left font-extrabold"
+              >
+                <span className="flex-1">{GEAR_LABEL[g]}</span>
+                <span
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full transition-all duration-200 ${on ? 'bg-healthy text-on-pastel' : 'bg-surface-hover'}`}
+                >
+                  {on && <Check size={16} weight="bold" />}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </Section>
 
       <Section title="Unit">

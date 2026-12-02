@@ -8,7 +8,7 @@ import { Sheet } from '../components/Sheet'
 import { Segmented, TopBar } from '../components/ui'
 import { ExTile } from '../components/ExerciseIcon'
 import { ValueCard } from '../components/ValueCard'
-import { descOf, LIBRARY } from '../core/library'
+import { descOf, groupOf, LIBRARY } from '../core/library'
 import { EQUIPMENT, STEP_SIZES, type Equipment, type Exercise, type Preset, type Unit } from '../core/types'
 import { equipmentOf, fmtNum, fmtWeight, REPS, toDisplay, toKg, weightLabel, weightValues } from '../core/units'
 import { addToPreset, createCustomExercise, startSession } from '../data'
@@ -216,6 +216,8 @@ function ExerciseRow({
 }
 
 type LibItem = { id: string; name: string; emoji: string; group: string; bodyweight: boolean; equipment?: Equipment }
+// Library grouped by muscle label, in LIBRARY order (chest first).
+const LIB_ITEMS: LibItem[] = LIBRARY.map((l) => ({ ...l, group: groupOf(l.id) }))
 
 function LibrarySheet({
   open,
@@ -242,7 +244,7 @@ function LibrarySheet({
     }
   }, [open])
 
-  const items: LibItem[] = [...custom.map((c) => ({ ...c, group: 'Custom' })), ...LIBRARY]
+  const items: LibItem[] = [...custom.map((c) => ({ ...c, group: 'Custom' })), ...LIB_ITEMS]
   const query = q.trim().toLowerCase()
   const shown = items.filter((i) => !query || [i.name, i.group, equipmentOf(i)].some((t) => t.toLowerCase().includes(query)))
   const groups = [...new Set(shown.map((i) => i.group))]

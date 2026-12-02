@@ -644,11 +644,11 @@ No AI and no server. External touchpoints:
 ### v1: Drops
 
 **Sprint 1: Library and muscles** (depends on nothing)
-- [ ] Add `Muscle`, `Gear`, `Mode`, `Rarity`, `Combo` types (Section 5)
-- [ ] Rework `LIBRARY` to the 2.1 table: new fields, 13 NEW items, 2 MOVE items, `pool: false` items, Arms split
-- [ ] Update `groupOf`/`groupColor`/`DESC` and the PresetEditor library list to use muscles
-- [ ] Gear checklist in Profile (`settings.gear`, default all)
-- [ ] `poolFor(muscle, gear)` helper + test: counts per muscle match 2.1 with all gear on
+- [x] Add `Muscle`, `Gear`, `Mode`, `Rarity`, `Combo` types (Section 5)
+- [x] Rework `LIBRARY` to the 2.1 table: new fields, 13 NEW items, 2 MOVE items, `pool: false` items, Arms split
+- [x] Update `groupOf`/`groupColor`/`DESC` and the PresetEditor library list to use muscles
+- [x] Gear checklist in Profile (`settings.gear`, default all)
+- [x] `poolFor(muscle, gear)` helper + test: counts per muscle match 2.1 with all gear on
 
 **Sprint 2: Drop engine (pure logic)** (depends on 1)
 - [ ] `core/rng.ts` + tests (same seed = same output)
@@ -815,3 +815,12 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
  return {beat,world,stage}}
 
 ```
+
+## Decisions log
+
+- Sprint 1: types (`Muscle`, `Gear`, `Mode`, `Rarity`, `Combo`, `MUSCLES`, `GEAR`, `RARITIES`) live in `core/types.ts`; muscle labels/colors and gear labels live in `core/muscles.ts`; `poolFor` lives in `core/library.ts` next to `LIBRARY`.
+- Sprint 1: muscle UI labels are Chest, Back, Shoulders, Biceps, Triceps, Quads, Hams, Core.
+- Sprint 1: `pool: false` items get `compound: false`, `needs: []`, `repMin = repMax = defaultReps`, `easier: ''` (never used by drops).
+- Sprint 1: the 13 NEW items got equipment, emoji, default weight/reps and a one-line description picked to match their neighbours; existing defaults are unchanged.
+- Sprint 1: `pool: false` items still show in the PresetEditor library (free workouts), grouped under their muscle.
+- Sprint 1: `addToPreset` copies only `Exercise` fields from a library item, so muscle/pool data stays in code, not the DB.
