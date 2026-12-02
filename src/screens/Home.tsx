@@ -1,18 +1,37 @@
 import { ask } from '../components/ask'
-import { Check, Flag, PencilSimple, Plus, ShieldCheck } from '@phosphor-icons/react'
+import { Check, Flag, Package, PencilSimple, Plus, ShieldCheck } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
 import { Navigate, useNavigate } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { ExTile } from '../components/ExerciseIcon'
+import { FocusSheet } from '../components/FocusSheet'
 import { Sheet } from '../components/Sheet'
 import { toast } from '../components/toast'
-import { computeTower, materialFor, MILESTONES, nextMilestone, TIER_START, type Block, type TowerState } from '../core/tower'
-import { createPreset, daysAgo, startSession } from '../data'
+import { deriveBag, dropHeadline, dropStatus, focusOptions, nextDropLine, scheduleFor, type DropStatus } from '../core/drops'
+import { goalOf, modeOf } from '../core/muscles'
+import { monthKey } from '../core/progressPhotos'
+import {
+  addWeeks,
+  chillStreak,
+  computeTower,
+  goalAt,
+  materialForHeight,
+  materialForWeek,
+  MILESTONES,
+  nextMilestone,
+  nextMonday,
+  weekStart,
+  type Block,
+  type TowerState,
+} from '../core/tower'
+import type { DropKind, Muscle, Session } from '../core/types'
+import { createPreset, daysAgo, discardUnfinished, openDrop, startSession } from '../data'
 import { haptics } from '../platform/haptics'
 import { storage } from '../platform/storage'
 import { getDriveState } from '../sync'
+import { MonthlyPhotoTile } from './ProgressPhotos'
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -22,8 +41,11 @@ export function Home() {
   const goals = useLiveQuery(storage.listGoals)
   const presets = useLiveQuery(storage.listPresets)
   const exercises = useLiveQuery(storage.listExercises)
+  const drops = useLiveQuery(storage.listDrops)
   const drive = useLiveQuery(getDriveState)
   const [startOpen, setStartOpen] = useState(false)
+  const [focusOpen, setFocusOpen] = useState(false)
+  const opening = useRef(false) // a double tap must not open two drops
   const settings = useLiveQuery(storage.getSettings)
   // An installed PWA resumes from memory, so refresh "now" when it comes back (week rollover).
   const [now, setNow] = useState(Date.now)
@@ -40,32 +62,66 @@ export function Home() {
     [sessions, goals, finished, now],
   )
   const fx = useTowerFx(tower)
+  const reduce = useReducedMotion()
 
   if (!tower || !goals || !presets || !exercises) return null
   if (goals.length === 0) return <Navigate to="/welcome" replace />
+  const seed = settings?.dropSeed
+  if (!drops || !seed) return null // the seed is created on launch (storage.ensureDropSeed)
   const exById = new Map(exercises.map((e) => [e.id, e]))
+  const month = monthKey(now)
   const { height, shields, cracked, week } = tower
   const lastDone = (presetId: string) => finished.findLast((s) => s.presetId === presetId)?.date
+  const clean = chillStreak(tower, goals)
+  const nudge = settings && clean >= 4 && modeOf(goalAt(goals, nextMonday(now))) === 'chill' && now >= (settings.chillNudgeHiddenUntil ?? 0)
+
+  const answerNudge = async (upgrade: boolean) => {
+    haptics.tap()
+    if (upgrade) {
+      await storage.setGoal(goalOf('steady'))
+      toast('Steady starts Monday')
+    }
+    await storage.putSettings({ ...(await storage.getSettings()), chillNudgeHiddenUntil: addWeeks(weekStart(now), 4) })
+  }
+
+  const ws = weekStart(now)
+  const days = [ws, addWeeks(ws, 1)].flatMap((w) => scheduleFor(w, goalAt(goals, w), seed))
+  const status = dropStatus(drops, days, goalAt(goals, ws), now, ws)
+  const openD = status.kind === 'open' ? status.drop : undefined
+  const freeDraft = draft && !draft.dropId
+  const DISCARD = 'Discard your unfinished workout and start this one?'
 
   const start = async (presetId: string) => {
-    if (draft && draft.presetId !== presetId && !(await ask('Discard your unfinished workout and start this one?', 'Discard'))) return
+    if ((openD || (draft && draft.presetId !== presetId)) && !(await ask(DISCARD, 'Discard'))) return
     haptics.tap()
+    if (openD) await discardUnfinished()
     nav(`/workout/${await startSession(presetId)}`)
+  }
+
+  // One open drop at a time: a new one discards the unfinished workout (its muscles go back to the bag).
+  const newDrop = async (kind: DropKind, focus?: Muscle) => {
+    if (opening.current) return
+    opening.current = true
+    try {
+      if ((openD || draft) && !(await ask(DISCARD, 'Discard'))) return
+      haptics.tap()
+      await discardUnfinished()
+      nav(`/drop/${(await openDrop(kind, focus)).id}`, { state: { fresh: true } })
+    } finally {
+      opening.current = false
+    }
   }
 
   return (
     <div className="flex h-full flex-col">
-      <header className="safe-top px-[18px] pb-1">
+      <header className="safe-top min-h-0 overflow-y-auto px-[18px] pb-1">
         <div className="flex items-center gap-2">
-          <h1 className="tabular min-w-0 flex-1 text-[30px] leading-tight">
-            {height > 0 ? (
-              <>
-                Week {height} <span className="text-muted">streak</span>
-              </>
-            ) : (
-              'Build your tower'
-            )}
-          </h1>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[30px] leading-tight">{dropHeadline(status)}</h1>
+            <p className="tabular text-sm font-bold text-muted">
+              {[status.kind === 'cleared' && nextDropLine(status.next), height > 0 ? `Week ${height} streak` : 'Build your tower'].filter(Boolean).join(' · ')}
+            </p>
+          </div>
           <div className="row flex h-11 items-center gap-1.5 px-3" aria-label={`${shields} shields`}>
             <ShieldCheck size={20} weight={shields ? 'fill' : 'regular'} className={shields ? 'text-people' : 'text-faint'} />
             <span className="tabular font-display font-black">{shields}</span>
@@ -74,7 +130,26 @@ export function Home() {
             <Avatar profile={settings?.profile} size={40} />
           </button>
         </div>
+        <MonthlyPhotoTile key={month} month={month} />
         <WeekCard week={week} />
+        {nudge && (
+          <motion.div
+            initial={reduce ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="mt-2 rounded-[18px] bg-attention p-4 text-on-pastel"
+          >
+            <div className="font-display text-lg font-black">{clean} clean weeks. Ready for Steady?</div>
+            <div className="mt-1 flex gap-5 text-sm font-extrabold">
+              <button onClick={() => answerNudge(true)} className="press underline underline-offset-[3px]">
+                Switch
+              </button>
+              <button onClick={() => answerNudge(false)} className="press underline underline-offset-[3px] opacity-80">
+                Not now
+              </button>
+            </div>
+          </motion.div>
+        )}
         <div className="mt-2 flex min-h-5 flex-wrap gap-1.5">
           {cracked && <span className="chip bg-attention">Cracked · hit this week's goal to repair</span>}
           {week.done && <span className="chip bg-healthy">Week done</span>}
@@ -86,23 +161,50 @@ export function Home() {
         </div>
       </header>
 
-      <TowerView tower={tower} fx={fx} />
+      <TowerView tower={tower} fx={reduce ? null : fx} />
 
-      <div className="px-[18px] pt-3">
-        <button
-          onClick={() => {
-            haptics.tap()
-            setStartOpen(true)
-          }}
-          className="btn-primary chunky h-16 w-full text-lg"
-        >
-          {draft ? 'Resume workout' : 'Start workout'}
-        </button>
+      <div className="shrink-0 px-[18px] pt-3">
+        {status.kind === 'open' || status.kind === 'waiting' ? (
+          <CrateTile status={status} draft={draft} onOpen={() => (openD ? nav(draft?.dropId === openD.id ? `/workout/${draft.id}` : `/drop/${openD.id}`) : newDrop('scheduled'))} />
+        ) : (
+          <button onClick={() => newDrop('summon')} className="btn-primary chunky h-16 w-full text-lg">
+            Summon a drop
+          </button>
+        )}
+        <div className="flex justify-center gap-6 text-sm font-extrabold text-muted">
+          {(status.kind === 'open' || status.kind === 'waiting') && <TextButton onClick={() => newDrop('summon')}>Summon a drop</TextButton>}
+          <TextButton
+            onClick={() => {
+              haptics.tap()
+              setFocusOpen(true)
+            }}
+          >
+            Focus
+          </TextButton>
+          <TextButton
+            onClick={() => {
+              haptics.tap()
+              setStartOpen(true)
+            }}
+          >
+            {freeDraft ? 'Resume free workout' : 'Free workout'}
+          </TextButton>
+        </div>
       </div>
 
-      <Sheet open={startOpen} onClose={() => setStartOpen(false)} title="Start workout">
+      <FocusSheet
+        open={focusOpen}
+        muscles={focusOptions(deriveBag(drops, seed), settings.gear)}
+        onClose={() => setFocusOpen(false)}
+        onPick={(m) => {
+          setFocusOpen(false)
+          newDrop('focus', m)
+        }}
+      />
+
+      <Sheet open={startOpen} onClose={() => setStartOpen(false)} title="Free workout">
         <div className="stagger min-h-0 space-y-2 overflow-y-auto pb-2">
-          {draft && (
+          {freeDraft && (
             <button onClick={() => nav(`/workout/${draft.id}`)} className="chunky w-full rounded-[18px] bg-attention [--lip:#d9be55] p-4 text-left text-on-pastel">
               <div className="font-display text-lg font-black">Resume {presets.find((p) => p.id === draft.presetId)?.name ?? 'workout'}</div>
               <div className="text-sm font-semibold opacity-80">
@@ -147,6 +249,33 @@ export function Home() {
       </Sheet>
 
     </div>
+  )
+}
+
+const TextButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
+  <button onClick={onClick} className="press h-10 underline underline-offset-[3px]">
+    {children}
+  </button>
+)
+
+/** The one primary action when a drop is waiting or open (butter = needs you). */
+function CrateTile({ status, draft, onOpen }: { status: Extract<DropStatus, { kind: 'open' | 'waiting' }>; draft?: Session; onOpen: () => void }) {
+  const drop = status.kind === 'open' ? status.drop : undefined
+  const session = drop && draft?.dropId === drop.id ? draft : undefined
+  const sub = session
+    ? `${session.entries.filter((e) => e.done).length} of ${session.entries.length} exercises done`
+    : drop
+      ? `${drop.exerciseIds.length} exercises · ready to start`
+      : 'Expires at midnight'
+  return (
+    <button onClick={onOpen} className="chunky flex w-full items-center gap-3 rounded-[18px] bg-attention p-4 text-left text-on-pastel [--lip:#d9be55]">
+      <Package size={36} weight="duotone" className="shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-xl font-black">{session ? 'Resume drop' : 'Open drop'}</span>
+        <span className="block text-sm font-semibold opacity-80">{sub}</span>
+      </span>
+      {status.bonus && <span className="chip bg-attention-chip">Bonus</span>}
+    </button>
   )
 }
 
@@ -260,7 +389,7 @@ function TowerBlock({ b, top, cracked, fx }: { b: Block; top: boolean; cracked: 
       </div>
     )
   }
-  const mat = materialFor(b.n)
+  const mat = materialForWeek(b.count)
   const land = top && fx?.landed
   return (
     <div className="relative" style={{ transform: `translateX(${jitter(b.n)}px)` }}>
@@ -309,22 +438,25 @@ function Ghost({
 }) {
   const p = (c: number) => (done ? 0 : Math.min(100, (c / week.goal) * 100))
   const to = p(week.count)
+  const reduce = useReducedMotion()
   // Start at the last-seen fill, then transition to the real value on the next frame.
   const [shown, setShown] = useState(p(fillFrom ?? week.count))
   useEffect(() => {
+    if (reduce) return
     const id = requestAnimationFrame(() => setShown(to))
     return () => cancelAnimationFrame(id)
-  }, [to])
-  const t = 'clip-path .8s cubic-bezier(.2,.8,.2,1) .2s'
+  }, [reduce, to])
+  const fill = reduce ? to : shown
+  const t = reduce ? undefined : 'clip-path .8s cubic-bezier(.2,.8,.2,1) .2s'
   return (
     <div ref={ref} className="relative mx-auto w-[88%]" style={{ height: LEVEL }}>
       <div
         className="absolute inset-0 rounded-2xl border-[2.5px] border-dashed border-faint"
-        style={{ clipPath: `inset(0% 0% ${shown}% 0%)`, transition: t }}
+        style={{ clipPath: `inset(0% 0% ${fill}% 0%)`, transition: t }}
       />
       <div
-        className={`fill slab-${materialFor(n)} absolute inset-0 rounded-2xl`}
-        style={{ clipPath: `inset(${100 - shown}% 0% 0% 0%)`, transition: t, backgroundImage: 'none' }}
+        className={`fill slab-${materialForWeek(week.count)} absolute inset-0 rounded-2xl`}
+        style={{ clipPath: `inset(${100 - fill}% 0% 0% 0%)`, transition: t, backgroundImage: 'none' }}
       />
       {/* One sticker-style number, readable on both the empty and the filled part. */}
       <span
@@ -338,7 +470,6 @@ function Ghost({
 }
 
 function FutureSlot({ n, fade }: { n: number; fade: number }) {
-  const tier = TIER_START[n]
   return (
     <div
       className="relative mx-auto grid w-[88%] place-items-center rounded-2xl border-2 border-dashed border-white/10 font-display text-2xl font-black text-white/15"
@@ -348,11 +479,6 @@ function FutureSlot({ n, fade }: { n: number; fade: number }) {
       {MILESTONES.has(n) && (
         <span className="chip absolute -top-2 right-[4%] flex items-center gap-1 bg-attention">
           <Flag size={11} weight="fill" /> {n} weeks
-        </span>
-      )}
-      {tier && (
-        <span className={`chip fill slab-${tier} absolute -top-2 left-[4%]`} style={{ backgroundImage: 'none' }}>
-          {tier[0].toUpperCase() + tier.slice(1)} unlocks
         </span>
       )}
     </div>
@@ -409,7 +535,7 @@ function Collapse({ n }: { n: number }) {
       {Array.from({ length: count }, (_, i) => (
         <motion.div
           key={i}
-          className={`slab slab-${materialFor(n - i)} absolute left-[6%] w-[88%]`}
+          className={`slab slab-${materialForHeight(n - i)} absolute left-[6%] w-[88%]`}
           style={{ height: LEVEL, bottom: 24 + (count - 1 - i) * 82 }}
           initial={{ y: 0, x: 0, rotate: 0, opacity: 1 }}
           animate={{ y: 900, x: (i % 2 ? 1 : -1) * (60 + i * 12), rotate: (i % 2 ? 1 : -1) * (20 + i * 6), opacity: 0.2 }}

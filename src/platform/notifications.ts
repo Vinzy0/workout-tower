@@ -1,0 +1,77 @@
+// Drop reminders run on Android. The PWA shows drops on Home without scheduling.
+import { Capacitor } from '@capacitor/core'
+import { LocalNotifications } from '@capacitor/local-notifications'
+import { liveQuery } from 'dexie'
+import { dropNotifications } from '../core/notifications'
+import { storage } from './storage'
+
+const available = Capacitor.getPlatform() === 'android'
+const askedKey = 'dropNotificationPermissionRequested'
+const reportError = (error: unknown) => console.warn('Drop notifications:', error)
+const readSchedule = () => Promise.all([storage.getSettings(), storage.listGoals(), storage.listClearedDrops()])
+
+let scheduling = Promise.resolve()
+function reschedule() {
+  // Serialize cancel + schedule so a rapid settings change cannot interleave two replacements.
+  scheduling = scheduling.then(async () => {
+    if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
+    const [settings, goals, drops] = await readSchedule()
+    if (!settings.dropSeed) return
+
+    const pending = await LocalNotifications.getPending()
+    const reminders = pending.notifications.filter(({ extra }) => typeof extra?.day === 'string')
+    if (reminders.length) await LocalNotifications.cancel({ notifications: reminders.map(({ id }) => ({ id })) })
+
+    const upcoming = dropNotifications(Date.now(), settings, goals, drops)
+    if (!upcoming.length) return
+    await LocalNotifications.schedule({
+      notifications: upcoming.map(({ id, day, at }) => ({
+        id,
+        title: 'A drop landed',
+        body: 'Your workout is ready. Expires at midnight.',
+        extra: { day },
+        schedule: { at, allowWhileIdle: true },
+        isExactNotification: false,
+      })),
+    })
+  }).catch(reportError)
+}
+
+let requesting: Promise<boolean> | undefined
+function requestPermission(automatic: boolean): Promise<boolean> {
+  if (!available) return Promise.resolve(false)
+  if (requesting) return requesting
+  requesting = (async () => {
+    if (automatic && await storage.getKv<boolean>(askedKey)) return false
+    await storage.setKv(askedKey, true)
+    const granted = (await LocalNotifications.checkPermissions()).display === 'granted' ||
+      (await LocalNotifications.requestPermissions()).display === 'granted'
+    if (granted) reschedule()
+    return granted
+  })().catch((error) => {
+    reportError(error)
+    return false
+  }).finally(() => { requesting = undefined })
+  return requesting
+}
+
+export const notifications = {
+  available,
+  init(openHome: () => void) {
+    if (!available) return
+    LocalNotifications.addListener('localNotificationActionPerformed', openHome).catch(reportError)
+    // The initial emission covers startup. Dexie then observes saved settings, modes and clears.
+    liveQuery(readSchedule).subscribe({ next: reschedule, error: reportError })
+  },
+  async isGranted() {
+    if (!available) return false
+    try {
+      return (await LocalNotifications.checkPermissions()).display === 'granted'
+    } catch (error) {
+      reportError(error)
+      return false
+    }
+  },
+  requestPermission: () => requestPermission(false),
+  afterDropCleared: () => requestPermission(true),
+}

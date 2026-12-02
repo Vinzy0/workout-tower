@@ -40,6 +40,7 @@ export type Session = {
   startedAt?: number // set when finished
   finished: boolean
   entries: Entry[]
+  dropId?: string // present for drop sessions; presetId is '' for them
   updatedAt: number
   deleted?: boolean
 }
@@ -52,16 +53,71 @@ export type Profile = { name?: string; bio?: string; avatar?: string } // avatar
 
 export type Picker = 'bottom' | 'side' // where the workout screen's exercise list sits
 
-export type Settings = { id: 'settings'; unit: Unit; sound?: boolean; picker?: Picker; profile?: Profile; updatedAt: number }
+export type Muscle = 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'quads' | 'hams' | 'core'
+export const MUSCLES: Muscle[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hams', 'core']
+
+export type Role = 'fighter' | 'mage' | 'tank' | 'healer'
+
+export type Gear = 'dumbbells' | 'bench' | 'pulldown' | 'pullupBar' | 'dipStation' | 'abWheel'
+export const GEAR: Gear[] = ['dumbbells', 'bench', 'pulldown', 'pullupBar', 'dipStation', 'abWheel']
+
+export type Mode = 'chill' | 'steady' | 'grind' | 'hardcore' // goal 2 | 3 | 4 | 5
+export const MODES: Mode[] = ['chill', 'steady', 'grind', 'hardcore']
+
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
+export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary']
+
+export type Combo = 'upper-jackpot' | 'leg-day' | 'the-pump'
+
+export type DropKind = 'scheduled' | 'summon' | 'focus'
+
+export type Drop = {
+  id: string
+  kind: DropKind
+  day: string // 'YYYY-MM-DD' local: the scheduled day, or the day it was summoned
+  openedAt: number // crate opened (ms)
+  muscles: Muscle[] // drawn order, length = exerciseIds.length
+  exerciseIds: string[] // library ids, same order as muscles
+  sets: number // target sets per exercise
+  focus?: Muscle // focus drops only
+  wild?: Muscle // what the bag's wildcard resolved to, if this drop drew it
+  rarity: Rarity
+  combo?: Combo
+  golden?: boolean // absent on drops opened before Sprint 9
+  sessionId?: string // set when the session is created
+  clearedAt?: number // set at Finish when every exercise has >= 1 set
+  partial?: boolean // finished but not every exercise logged
+  prs?: string[] // exercise ids with a PR, set at Finish
+  updatedAt: number
+  deleted?: boolean
+}
+
+export type Settings = {
+  id: 'settings'
+  unit: Unit
+  sound?: boolean
+  picker?: Picker
+  profile?: Profile
+  gear?: Gear[] // owned gear; missing = GEAR (all owned)
+  dropSeed?: string // 16 hex chars, created on first launch (storage.ensureDropSeed), synced
+  notifyAt?: string // local HH:MM, defaults to 07:30
+  widgetRegistered?: boolean // records the first successful Android widget registration
+  chillNudgeHiddenUntil?: number // "Ready for Steady?" tile stays hidden until then (ms)
+  team?: { picks?: Partial<Record<Role, string>>; order?: Role[] }
+  endlessBest?: number
+  bossRush?: Record<number, { beaten: number; at: number }>
+  updatedAt: number
+}
 
 export type DataDump = {
   app: 'workout-tower'
-  version: 1
+  version: 1 | 2
   updatedAt: number
   exercises: Exercise[]
   presets: Preset[]
   sessions: Session[]
   goals: GoalChange[]
+  drops?: Drop[] // missing in version 1 dumps
   settings: Settings | null
 }
 

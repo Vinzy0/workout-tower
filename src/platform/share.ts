@@ -8,6 +8,8 @@ export interface Share {
   readonly writesToDocuments: boolean
   /** Saves a text file. Returns where it went (shown to the user). */
   saveFile(name: string, text: string): Promise<string>
+  /** Shares plain text, or saves a text file and returns its path. */
+  shareText(name: string, text: string): Promise<string | void>
   pickTextFile(): Promise<string | null>
 }
 
@@ -23,13 +25,22 @@ export const share: Share = {
       await Filesystem.writeFile({ path: `${FOLDER}/${name}`, data: text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true })
       return `Documents/${FOLDER}/${name}`
     }
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+    const url = URL.createObjectURL(new Blob([text], { type: name.endsWith('.txt') ? 'text/plain;charset=utf-8' : 'application/json' }))
     const a = document.createElement('a')
     a.href = url
     a.download = name
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
     return `Downloads/${name}`
+  },
+
+  async shareText(name, text) {
+    if (!navigator.share || navigator.canShare?.({ text }) === false) return share.saveFile(name, text)
+    try {
+      await navigator.share({ text })
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+    }
   },
 
   // The system file picker can read any file, including backups an older install wrote.

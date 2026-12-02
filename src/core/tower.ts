@@ -12,16 +12,20 @@ export function addWeeks(ws: number, n: number): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * n).getTime()
 }
 
+/** Monday 00:00 after t: when a mode change takes effect. */
+export const nextMonday = (t: number) => addWeeks(weekStart(t), 1)
+
 /** Goal in effect at time t: the latest change at or before t (earliest change if t predates all). */
 export function goalAt(goals: GoalChange[], t: number): number {
   if (goals.length === 0) return DEFAULT_GOAL
-  const sorted = [...goals].sort((a, b) => a.at - b.at)
+  // Ties (two mode picks in one week both start next Monday): the later pick wins.
+  const sorted = [...goals].sort((a, b) => a.at - b.at || a.updatedAt - b.updatedAt)
   let g = sorted[0].goal
   for (const c of sorted) if (c.at <= t) g = c.goal
   return g
 }
 
-export type Block = { kind: 'week'; n: number; weekStart: number } | { kind: 'shield'; weekStart: number }
+export type Block = { kind: 'week'; n: number; weekStart: number; count: number } | { kind: 'shield'; weekStart: number }
 
 export type PastTower = { height: number; start: number; end: number }
 
@@ -63,7 +67,7 @@ export function computeTower(sessionDates: number[], goals: GoalChange[], now: n
     if (hit) {
       cracked = false
       height++
-      blocks.push({ kind: 'week', n: height, weekStart: ws })
+      blocks.push({ kind: 'week', n: height, weekStart: ws, count: counts.get(ws) ?? 0 })
       if (height % 4 === 0) shields = Math.min(MAX_SHIELDS, shields + 1)
     } else if (blocks.length === 0) {
       // Nothing built yet: a miss has nothing to damage.
@@ -99,7 +103,17 @@ export function computeTower(sessionDates: number[], goals: GoalChange[], now: n
 
 export type Material = 'wood' | 'stone' | 'iron' | 'gold' | 'diamond'
 
-export function materialFor(n: number): Material {
+/** A week block's material: how many workouts that week. */
+export function materialForWeek(count: number): Material {
+  if (count <= 2) return 'wood'
+  if (count === 3) return 'stone'
+  if (count === 4) return 'iron'
+  if (count === 5) return 'gold'
+  return 'diamond'
+}
+
+/** Past towers keep the old look: material by tower height. */
+export function materialForHeight(n: number): Material {
   if (n <= 4) return 'wood'
   if (n <= 8) return 'stone'
   if (n <= 12) return 'iron'
@@ -115,5 +129,10 @@ export function nextMilestone(n: number): number {
   return Math.ceil(n / 52) * 52
 }
 
-/** Week number where each material starts. */
-export const TIER_START: Record<number, Material> = { 5: 'stone', 9: 'iron', 13: 'gold', 21: 'diamond' }
+/** Consecutive goal-hit weeks on Chill (goal 2 or less) up to now. The current week counts once it is done. */
+export function chillStreak(t: TowerState, goals: GoalChange[]): number {
+  const hit = new Set(t.blocks.map((b) => (b.kind === 'week' ? b.weekStart : -1)))
+  let n = 0
+  for (let ws = t.week.done ? t.week.start : addWeeks(t.week.start, -1); hit.has(ws) && goalAt(goals, addWeeks(ws, 1) - 1) <= 2; ws = addWeeks(ws, -1)) n++
+  return n
+}

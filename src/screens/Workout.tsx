@@ -1,17 +1,19 @@
 import { ask } from '../components/ask'
 import { CaretLeft, Check, Plus, Trash } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { ExerciseCard } from '../components/ExerciseCard'
 import { toast } from '../components/toast'
-import { groupColor, groupOf } from '../core/library'
+import { groupColor } from '../core/library'
 import { EquipmentGlyph } from '../components/ExerciseIcon'
 import { ValueCard } from '../components/ValueCard'
 import type { Entry, Exercise, Session, Unit } from '../core/types'
-import { equipmentOf, fmtWeight, REPS, toDisplay, toKg, weightLabel, weightValues } from '../core/units'
-import { lastSets, nextSet } from '../data'
+import { equipmentOf, fmtWeight, REPS, repUnitOf, toDisplay, toKg, weightLabel, weightValues } from '../core/units'
+import { finishSession, nextSet } from '../data'
 import { haptics } from '../platform/haptics'
+import { notifications } from '../platform/notifications'
 import { storage } from '../platform/storage'
 import { syncAfterWorkout } from '../sync'
 
@@ -27,6 +29,8 @@ export function Workout() {
   const presetName = useLiveQuery(async () => (stored ? (await storage.getPreset(stored.presetId))?.name : undefined), [stored?.presetId])
   const [s, setS] = useState<Session | null>(null)
   const [sel, setSel] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const finishing = useRef(false)
 
   // Local copy is the UI's source of truth; every change is autosaved.
   useEffect(() => {
@@ -39,9 +43,10 @@ export function Workout() {
   const doneCount = s.entries.filter((e) => e.done).length
 
   const update = (fn: (s: Session) => Session) => {
+    if (finishing.current) return
     setS((prev) => {
       const next = fn(prev!)
-      storage.putSession(next)
+      storage.putDraftSession(next)
       return next
     })
   }
@@ -49,11 +54,19 @@ export function Workout() {
     update((x) => ({ ...x, entries: x.entries.map((e) => (e.exerciseId === exerciseId ? fn(e) : e)) }))
 
   const finish = async () => {
-    haptics.success()
-    const done = { ...s, finished: true, startedAt: s.date, date: Date.now() }
-    await storage.putSession(done)
-    syncAfterWorkout() // runs inside this tap so a token refresh is allowed
-    nav(`/done/${s.id}`, { replace: true })
+    if (finishing.current) return
+    finishing.current = true
+    setSaving(true)
+    try {
+      if (await finishSession(s)) void notifications.afterDropCleared()
+      haptics.success()
+      syncAfterWorkout() // runs inside this tap so a token refresh is allowed
+      nav(`/done/${s.id}`, { replace: true })
+    } catch {
+      finishing.current = false
+      setSaving(false)
+      toast('Could not finish the workout. Try again.')
+    }
   }
 
   const discard = async () => {
@@ -102,7 +115,7 @@ export function Workout() {
           <button aria-label="Back" onClick={() => nav('/')} className="press grid h-11 w-11 place-items-center rounded-xl">
             <CaretLeft size={22} />
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-2xl">{presetName ?? 'Workout'}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-2xl">{s.dropId ? 'Drop' : (presetName ?? 'Workout')}</h1>
           <span className="tabular text-sm font-bold text-muted">
             {doneCount} of {s.entries.length} done
           </span>
@@ -128,12 +141,12 @@ export function Workout() {
       )}
 
       <div className="safe-bottom px-[18px] pt-2">
-        <button onClick={finish} className="btn-primary chunky h-14 w-full text-base">
-          Finish workout
+        <button onClick={finish} disabled={saving} className="btn-primary chunky h-14 w-full text-base">
+          {saving ? 'Saving…' : 'Finish workout'}
         </button>
         <button
           onClick={() => {
-            toast('Saved. Resume from Start workout.')
+            toast(s.dropId ? 'Saved. Resume from Home.' : 'Saved. Resume from Free workout.')
             nav('/')
           }}
           className="h-9 w-full text-sm font-semibold text-muted"
@@ -260,13 +273,13 @@ function SetEditor({
   onDone: (done: boolean) => void
 }) {
   const values = useMemo(() => weightValues(ex.stepSize, unit), [ex.stepSize, unit])
+  const reduce = useReducedMotion()
   const [active, setActive] = useState(entry.sets.length - 1)
   const a = Math.max(0, Math.min(active, entry.sets.length - 1))
   const set = entry.sets[a]
   const setAt = (i: number, patch: Partial<Entry['sets'][number]>) =>
     onChange((e) => ({ ...e, sets: e.sets.map((x, j) => (j === i ? { ...x, ...patch } : x)) }))
   const short = (x: Entry['sets'][number]) => `${fmtWeight(toDisplay(x.weight, unit), ex.bodyweight)}×${x.reps}`
-  const last = lastSets(history, ex.id)?.map(short).join(', ')
 
   const addSet = () => {
     haptics.tap()
@@ -279,13 +292,9 @@ function SetEditor({
   }
 
   return (
-    <motion.div initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }} className="pb-4">
-      <div className="flex flex-col gap-1.5 pt-1 pb-3">
-        <span className="chip self-start" style={{ background: groupColor(ex.id) }}>
-          {groupOf(ex.id)}
-        </span>
-        <h2 className="text-[22px] leading-tight">{ex.name}</h2>
-        <span className="text-[13px] font-semibold text-muted">{last ? `Last time: ${last}` : 'First time. Starting from your defaults.'}</span>
+    <motion.div initial={reduce ? false : { opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }} className="pb-4">
+      <div className="pt-1 pb-3">
+        <ExerciseCard id={ex.id} ex={ex} sessions={history} unit={unit} />
       </div>
 
       {entry.sets.length > 1 && (
@@ -326,7 +335,7 @@ function SetEditor({
               value={set.reps}
               onChange={(v) => setAt(a, { reps: v })}
               format={String}
-              caption="reps"
+              caption={repUnitOf(ex.id)}
               title={`${ex.name} · set ${a + 1}`}
             />
           </div>
