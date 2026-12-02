@@ -44,7 +44,7 @@ function take(bag: Bag, ok: (s: Slot) => boolean): Slot {
   }
 }
 
-type BagDrop = Pick<Drop, 'id' | 'muscles' | 'focus' | 'clearedAt' | 'deleted'>
+type BagDrop = Pick<Drop, 'id' | 'muscles' | 'wild' | 'clearedAt' | 'deleted'>
 
 /** The bag now: replays every cleared drop by clearedAt (never stored, so sync stays conflict-free). */
 export function deriveBag(drops: BagDrop[], dropSeed: string): Bag {
@@ -53,12 +53,12 @@ export function deriveBag(drops: BagDrop[], dropSeed: string): Bag {
     .filter((d) => d.clearedAt != null && !d.deleted)
     .sort((a, b) => (a.clearedAt ?? 0) - (b.clearedAt ?? 0) || (a.id < b.id ? -1 : 1))
   for (const d of cleared) {
-    // drawDrop took the first slot that was this muscle or the wildcard (only the muscle itself for a focus pick).
-    d.muscles.forEach((m, i) => {
-      // An unknown muscle (bad synced data) must fall back to the wildcard, or the walk never ends.
-      const focused = i === 0 && d.focus === m && MUSCLES.includes(m)
-      take(bag, (s) => s === m || (!focused && s === 'wildcard'))
-    })
+    // The wildcard pays only for `wild`; every other muscle takes its first regular slot, even after
+    // history changes (deleted or merged clears), so a regular slot never spends the wildcard.
+    for (const m of d.muscles) {
+      if (m === d.wild) take(bag, (s) => s === 'wildcard')
+      else if (MUSCLES.includes(m)) take(bag, (s) => s === m) // an unknown muscle (bad synced data) has no slot
+    }
     bag.cooldown = d.muscles
   }
   return bag
@@ -66,7 +66,7 @@ export function deriveBag(drops: BagDrop[], dropSeed: string): Bag {
 
 /**
  * Deals `size` muscles from the bag and one exercise each (PRD 2.4). Pure: `bag` is not changed;
- * the returned `bag` is the state once this drop clears.
+ * the returned `bag` is the state once this drop clears, and `wild` (store it on the drop) is what the wildcard became.
  */
 export function drawDrop(bag: Bag, dropId: string, size: number, opts: { gear?: Gear[]; focus?: Muscle } = {}) {
   const { gear = GEAR, focus } = opts
@@ -79,16 +79,18 @@ export function drawDrop(bag: Bag, dropId: string, size: number, opts: { gear?: 
     take(b, (s) => s === focus)
     muscles.push(focus)
   }
-  const wild = rng(`${dropId}|wild`)
-  // Some muscle is eligible, so the wildcard is too and a fresh bag always has a taker. Deals short only when gear leaves too few.
+  let wild: Muscle | undefined
+  // Some muscle is eligible, so a fresh bag always has a taker. Deals short only when gear leaves too few.
+  // One wildcard per drop (a drop can cross into a bag with another): a second one is skipped and stays.
   while (muscles.length < size && MUSCLES.some(eligible)) {
-    const s = take(b, (s) => s === 'wildcard' || eligible(s))
-    muscles.push(s === 'wildcard' ? pick(MUSCLES.filter(eligible), wild) : s)
+    const s = take(b, (s) => (s === 'wildcard' ? !wild : eligible(s)))
+    if (s !== 'wildcard') muscles.push(s)
+    else muscles.push((wild = pick(MUSCLES.filter(eligible), rng(`${dropId}|wild`))))
   }
   const exercises = muscles.map((m) => pick(poolFor(m, gear), rng(`${dropId}|ex|${m}`)))
   if (!exercises.some((e) => e.compound)) {
     const i = muscles.findIndex((m) => poolFor(m, gear).some((e) => e.compound))
     if (i >= 0) exercises[i] = pick(poolFor(muscles[i], gear).filter((e) => e.compound), rng(`${dropId}|ex|${muscles[i]}`))
   }
-  return { muscles, exerciseIds: exercises.map((e) => e.id), bag: { ...b, cooldown: muscles } }
+  return { muscles, exerciseIds: exercises.map((e) => e.id), wild, bag: { ...b, cooldown: muscles } }
 }

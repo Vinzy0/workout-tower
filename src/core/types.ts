@@ -76,6 +76,7 @@ export type Drop = {
   exerciseIds: string[] // library ids, same order as muscles
   sets: number // target sets per exercise
   focus?: Muscle // focus drops only
+  wild?: Muscle // what the bag's wildcard resolved to, if this drop drew it
   rarity: Rarity // 'common' until rarity ships
   combo?: Combo
   sessionId?: string // set when the session is created

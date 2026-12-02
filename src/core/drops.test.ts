@@ -9,7 +9,7 @@ const WEEK = Array.from({ length: 7 }, (_, i) => isoDate(new Date(2026, 0, 5 + i
 const SEEDS = Array.from({ length: 40 }, (_, i) => `seed${i}`)
 const byId = new Map(LIBRARY.map((l) => [l.id, l]))
 
-type Cleared = Pick<Drop, 'id' | 'muscles' | 'focus' | 'clearedAt' | 'deleted'>
+type Cleared = Pick<Drop, 'id' | 'muscles' | 'wild' | 'clearedAt' | 'deleted'>
 
 /** Draws drops back to back, clearing each before the next. `focus[i]` focuses drop i on the first eligible muscle. */
 function play(seed: string, sizes: number[], gear: Gear[] = GEAR, focus: boolean[] = []) {
@@ -19,7 +19,7 @@ function play(seed: string, sizes: number[], gear: Gear[] = GEAR, focus: boolean
     const f = focus[i] ? MUSCLES.find((m) => before.slots.includes(m) && !before.cooldown.includes(m)) : undefined
     const id = `${seed}-d${i}`
     const d = drawDrop(before, id, size, { gear, focus: f })
-    cleared.push({ id, muscles: d.muscles, focus: f, clearedAt: 1000 + i })
+    cleared.push({ id, muscles: d.muscles, wild: d.wild, clearedAt: 1000 + i })
     return { before, ...d, after: deriveBag(cleared, seed) }
   })
 }
@@ -146,8 +146,36 @@ describe('drawDrop', () => {
   })
 
   it('survives an unknown muscle in synced data', () => {
-    const bad = { id: 'x', muscles: ['arms' as Muscle], focus: 'arms' as Muscle, clearedAt: 1 }
-    expect(deriveBag([bad], 's').slots).toHaveLength(8)
+    expect(deriveBag([{ id: 'x', muscles: ['arms' as Muscle], clearedAt: 1 }], 's').slots).toEqual([])
+  })
+
+  // Bag 0 for this seed: triceps, wildcard, core, biceps, hams, shoulders, chest, back, quads.
+  const SEED0 = '0000000000000000'
+  const clear = (id: string, d: { muscles: Muscle[]; wild?: Muscle }, clearedAt: number): Cleared => ({ id, muscles: d.muscles, wild: d.wild, clearedAt })
+
+  it('deleting a cleared drop from History gives back its wildcard, not a regular slot', () => {
+    const a = drawDrop(deriveBag([], SEED0), 'A', 3)
+    const b = drawDrop(a.bag, 'B', 3)
+    expect(a.wild).toBeDefined()
+    expect(b).toMatchObject({ muscles: ['biceps', 'hams', 'chest'], wild: undefined })
+    const after = deriveBag([{ ...clear('A', a, 1), deleted: true }, clear('B', b, 2)], SEED0)
+    expect(after.slots).toEqual(['triceps', 'wildcard', 'core', 'shoulders', 'back', 'quads'])
+    expect(drawDrop(after, 'C', 3).muscles).toEqual(['triceps', 'quads', 'core'])
+  })
+
+  it('counts both of two offline clears that drew the same regular slot', () => {
+    const base = deriveBag([], SEED0)
+    const p = drawDrop(base, 'P', 3)
+    const q = drawDrop(base, 'Q', 3) // other phone, same bag
+    expect(p.muscles[0]).toBe('triceps')
+    expect(q.muscles[0]).toBe('triceps')
+    const merged = deriveBag([clear('P', p, 1), clear('Q', q, 2)], SEED0)
+    // Q's triceps took bag 1's triceps slot: 6 slots spent over 2 bags, one wildcard per drop that drew one.
+    expect(merged.next).toBe(2)
+    expect(merged.slots).toHaveLength(18 - 6)
+    expect(merged.slots.filter((s) => s === 'triceps')).toEqual([])
+    expect(merged.slots.filter((s) => s === 'wildcard')).toHaveLength(2 - [p.wild, q.wild].filter(Boolean).length)
+    expect(merged.cooldown).toEqual(q.muscles)
   })
 
   it('does not change the bag it is given and is deterministic', () => {
