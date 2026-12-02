@@ -16,6 +16,7 @@ import { Profile } from './screens/Profile'
 import { LiftStats, Stats } from './screens/Stats'
 import { Workout } from './screens/Workout'
 import { Done } from './screens/Done'
+import { DropReveal } from './screens/DropReveal'
 
 // HashRouter: works from GitHub Pages subpaths and Capacitor's local server alike.
 export function App() {
@@ -34,6 +35,7 @@ export function App() {
           <Route path="/presets/:id" element={<PresetEditor />} />
           <Route path="/workout/:id" element={<Workout />} />
           <Route path="/done/:id" element={<Done />} />
+          <Route path="/drop/:id" element={<DropReveal />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Navigate to="/profile" replace />} />
           <Route path="/welcome" element={<Onboarding />} />

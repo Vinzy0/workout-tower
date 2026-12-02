@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { bagOrder, deriveBag, drawDrop, dropSize, isoDate, scheduleFor, type Bag } from './drops'
+import {
+  bagOrder,
+  deriveBag,
+  drawDrop,
+  dropHeadline,
+  dropOutcome,
+  dropSize,
+  dropStatus,
+  finishDrop,
+  focusOptions,
+  isOpen,
+  isoDate,
+  nextDropLine,
+  outcomeLine,
+  scheduleFor,
+  weekdayOf,
+  type Bag,
+} from './drops'
 import { LIBRARY } from './library'
-import { GEAR, MUSCLES, type Drop, type Gear, type Muscle } from './types'
+import { GEAR, MUSCLES, type Drop, type Gear, type Muscle, type Session } from './types'
 
 // 2026-01-05 is a Monday.
 const MON = new Date(2026, 0, 5).getTime()
@@ -241,5 +258,145 @@ describe('gear', () => {
   it('deals short instead of breaking cooldown when too few muscles are left', () => {
     // No gear: back and biceps have nothing, so 6 muscles minus a cooldown of 4 leaves 2.
     expect(play('s', [4, 4, 4, 4], []).map((d) => d.muscles.length)).toEqual([4, 2, 4, 2])
+  })
+})
+
+// ---------- Drop UI state (Sprint 5) ----------
+
+const at = (day: number, h = 12) => new Date(2026, 0, 5 + day, h).getTime() // day 0 = Monday 2026-01-05
+const mk = (p: Partial<Drop>): Drop => ({
+  id: 'x',
+  kind: 'summon',
+  day: WEEK[0],
+  openedAt: at(0),
+  muscles: ['chest', 'back', 'quads'],
+  exerciseIds: ['a', 'b', 'c'],
+  sets: 2,
+  rarity: 'common',
+  updatedAt: 0,
+  ...p,
+})
+const session = (entries: [string, number, boolean][]): Session => ({
+  id: 's',
+  presetId: '',
+  date: 0,
+  finished: true,
+  entries: entries.map(([exerciseId, n, done]) => ({ exerciseId, sets: Array.from({ length: n }, () => ({ weight: 10, reps: 10 })), done })),
+  updatedAt: 0,
+})
+
+describe('isOpen', () => {
+  it('is opened and not finished', () => {
+    expect(isOpen(mk({}))).toBe(true)
+    expect(isOpen(mk({ clearedAt: 1 }))).toBe(false)
+    expect(isOpen(mk({ partial: true }))).toBe(false)
+    expect(isOpen(mk({ deleted: true }))).toBe(false)
+  })
+})
+
+describe('dropStatus', () => {
+  // Scheduled Mon and Wed this week, Tue next week.
+  const days = [WEEK[0], WEEK[2], isoDate(at(8))]
+  const status = (drops: Drop[], day: number, goal = 2) => dropStatus(drops, days, goal, at(day), MON)
+
+  it('a scheduled day with nothing opened: drop waiting', () => {
+    expect(status([], 0)).toEqual({ kind: 'waiting', bonus: false })
+    expect(dropHeadline(status([], 0))).toBe('Drop waiting')
+  })
+
+  it('an open drop wins, newest first', () => {
+    const a = mk({ id: 'a', openedAt: at(0, 8) })
+    const b = mk({ id: 'b', openedAt: at(0, 9) })
+    const s = status([a, b], 1)
+    expect(s.kind === 'open' && s.drop.id).toBe('b')
+    expect(dropHeadline(s)).toBe('Drop waiting')
+  })
+
+  it('cleared today: drop cleared, with the next scheduled day', () => {
+    const s = status([mk({ kind: 'scheduled', clearedAt: at(0, 13) })], 0)
+    expect(s).toEqual({ kind: 'cleared', next: WEEK[2] })
+    expect(dropHeadline(s)).toBe('Drop cleared')
+    expect(nextDropLine(s.kind === 'cleared' ? s.next : undefined)).toBe('Next drop Wednesday')
+  })
+
+  it('a scheduled drop already opened today (or a non-scheduled day): next drop, rolling into next week', () => {
+    expect(status([mk({ kind: 'scheduled', partial: true })], 0)).toEqual({ kind: 'next', next: WEEK[2] })
+    expect(dropHeadline(status([], 1))).toBe('Next drop Wednesday')
+    expect(dropHeadline(status([], 4))).toBe('Next drop Tuesday')
+  })
+
+  it('a discarded (deleted) scheduled drop is waiting again', () => {
+    expect(status([mk({ kind: 'scheduled', deleted: true })], 0).kind).toBe('waiting')
+  })
+
+  it('scheduled drops past the weekly number are Bonus', () => {
+    const cleared = [mk({ id: '1', clearedAt: at(0, 9) }), mk({ id: '2', clearedAt: at(1) })]
+    expect(status(cleared, 2)).toEqual({ kind: 'waiting', bonus: true })
+    expect(dropHeadline(status(cleared, 2))).toBe('Bonus drop waiting')
+    expect(status(cleared, 2, 3)).toEqual({ kind: 'waiting', bonus: false })
+    // Last week's clears do not count.
+    expect(status([mk({ clearedAt: at(-3) }), mk({ id: '2', clearedAt: at(1) })], 2)).toEqual({ kind: 'waiting', bonus: false })
+    // An open scheduled drop is Bonus too; an open summon is not.
+    const open = mk({ id: 'o', kind: 'scheduled', day: WEEK[2], openedAt: at(2) })
+    expect(status([...cleared, open], 2)).toMatchObject({ kind: 'open', bonus: true })
+    expect(status([...cleared, { ...open, kind: 'summon' }], 2)).toMatchObject({ kind: 'open', bonus: false })
+  })
+})
+
+describe('weekdayOf', () => {
+  it('names the local weekday', () => {
+    expect(WEEK.map(weekdayOf)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+  })
+})
+
+describe('dropOutcome and finishDrop', () => {
+  const d = mk({})
+
+  it('cleared when every drop exercise was done', () => {
+    const s = session([['a', 2, true], ['b', 1, true], ['c', 3, true]])
+    expect(dropOutcome(d, s)).toEqual({ done: 3, total: 3, cleared: true })
+    expect(finishDrop(d, s, 99)).toMatchObject({ clearedAt: 99 })
+    expect(finishDrop(d, s, 99).partial).toBeUndefined()
+    expect(outcomeLine(dropOutcome(d, s))).toBe('Drop cleared')
+  })
+
+  it('partial when one is skipped: counts but no clear', () => {
+    const s = session([['a', 2, true], ['b', 1, true], ['c', 1, false]])
+    expect(dropOutcome(d, s)).toEqual({ done: 2, total: 3, cleared: false })
+    expect(finishDrop(d, s, 99)).toMatchObject({ partial: true })
+    expect(finishDrop(d, s, 99).clearedAt).toBeUndefined()
+    expect(outcomeLine(dropOutcome(d, s))).toBe('2/3 cleared. Finish all 3 next time for loot.')
+  })
+
+  it('nothing marked done: every exercise with sets counts (same as performed())', () => {
+    expect(dropOutcome(d, session([['a', 1, false], ['b', 1, false], ['c', 1, false]])).cleared).toBe(true)
+  })
+
+  it('an exercise missing from the session is not done', () => {
+    expect(dropOutcome(d, session([['a', 1, true], ['b', 1, true]]))).toEqual({ done: 2, total: 3, cleared: false })
+  })
+})
+
+describe('focusOptions', () => {
+  const bag = (slots: Bag['slots'], cooldown: Muscle[] = []): Bag => ({ seed: 's', next: 1, slots, cooldown })
+
+  it('lists muscles left in the bag, minus cooldown', () => {
+    expect(focusOptions(bag(['core', 'wildcard', 'chest', 'back'], ['back']))).toEqual(['chest', 'core'])
+  })
+
+  it('skips muscles with no exercise for the owned gear', () => {
+    expect(focusOptions(bag(['biceps', 'chest']), [])).toEqual(['chest'])
+  })
+
+  it('an empty bag (or only the wildcard) offers the next bag', () => {
+    expect(focusOptions(bag([]))).toEqual(MUSCLES)
+    expect(focusOptions(bag(['wildcard'], ['chest']))).toEqual(MUSCLES.filter((m) => m !== 'chest'))
+  })
+
+  it('every option can be drawn as a focus drop', () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      const b = { ...deriveBag([], seed), cooldown: ['chest', 'back', 'quads'] as Muscle[] }
+      for (const m of focusOptions(b)) expect(drawDrop(b, `${seed}-f`, 3, { focus: m }).muscles[0]).toBe(m)
+    }
   })
 })

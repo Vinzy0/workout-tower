@@ -10,7 +10,7 @@ import { EquipmentGlyph } from '../components/ExerciseIcon'
 import { ValueCard } from '../components/ValueCard'
 import type { Entry, Exercise, Session, Unit } from '../core/types'
 import { equipmentOf, fmtWeight, REPS, toDisplay, toKg, weightLabel, weightValues } from '../core/units'
-import { lastSets, nextSet } from '../data'
+import { finishSession, lastSets, nextSet } from '../data'
 import { haptics } from '../platform/haptics'
 import { storage } from '../platform/storage'
 import { syncAfterWorkout } from '../sync'
@@ -50,8 +50,7 @@ export function Workout() {
 
   const finish = async () => {
     haptics.success()
-    const done = { ...s, finished: true, startedAt: s.date, date: Date.now() }
-    await storage.putSession(done)
+    await finishSession(s)
     syncAfterWorkout() // runs inside this tap so a token refresh is allowed
     nav(`/done/${s.id}`, { replace: true })
   }
@@ -102,7 +101,7 @@ export function Workout() {
           <button aria-label="Back" onClick={() => nav('/')} className="press grid h-11 w-11 place-items-center rounded-xl">
             <CaretLeft size={22} />
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-2xl">{presetName ?? 'Workout'}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-2xl">{s.dropId ? 'Drop' : (presetName ?? 'Workout')}</h1>
           <span className="tabular text-sm font-bold text-muted">
             {doneCount} of {s.entries.length} done
           </span>
@@ -133,7 +132,7 @@ export function Workout() {
         </button>
         <button
           onClick={() => {
-            toast('Saved. Resume from Start workout.')
+            toast(s.dropId ? 'Saved. Resume from Home.' : 'Saved. Resume from Free workout.')
             nav('/')
           }}
           className="h-9 w-full text-sm font-semibold text-muted"

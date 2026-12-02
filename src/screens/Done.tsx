@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router'
 import { autoBackup } from '../backup'
 import { Confetti } from '../components/Confetti'
 import { toast } from '../components/toast'
+import { dropOutcome, outcomeLine } from '../core/drops'
 import { performed } from '../core/stats'
 import { computeTower } from '../core/tower'
 import { fmtNum, toDisplay } from '../core/units'
@@ -21,6 +22,7 @@ export function Done() {
   const s = useLiveQuery(() => storage.getSession(id), [id])
   const sessions = useLiveQuery(storage.listSessions)
   const goals = useLiveQuery(storage.listGoals)
+  const drop = useLiveQuery(async () => (s?.dropId ? storage.getDrop(s.dropId) : undefined), [s?.dropId])
   const preset = useLiveQuery(async () => (s ? storage.getPreset(s.presetId) : undefined), [s?.presetId])
   const unit = useLiveQuery(storage.getSettings)?.unit ?? 'kg'
   const photo = useLiveQuery(() => storage.getPhoto(id), [id])
@@ -39,6 +41,7 @@ export function Done() {
   if (!s || !tower) return null
 
   const done = performed(s)
+  const out = drop && dropOutcome(drop, s)
   const sets = done.reduce((n, e) => n + e.sets.length, 0)
   const volume = done.reduce((v, e) => v + e.sets.reduce((a, x) => a + x.weight * x.reps, 0), 0)
   const minutes = s.startedAt ? Math.max(1, Math.round((s.date - s.startedAt) / 60000)) : null
@@ -76,8 +79,11 @@ export function Done() {
         </motion.div>
         <h1 className="mt-5 text-[34px] leading-tight">Workout done!</h1>
         <p className="font-bold text-muted">
-          {preset?.name ?? 'Workout'} · {new Date(s.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+          {s.dropId ? 'Drop' : (preset?.name ?? 'Workout')} · {new Date(s.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
         </p>
+
+        {out?.cleared && <span className="chip mt-3 bg-healthy px-2.5 py-1 text-sm">{outcomeLine(out)}</span>}
+        {out && !out.cleared && <p className="mt-3 text-sm font-bold text-muted">{outcomeLine(out)}</p>}
 
         <div className="stagger mt-5 grid w-full grid-cols-3 gap-2">
           {[

@@ -1,6 +1,7 @@
 import { poolFor } from './library'
 import { pick, rng, shuffle } from './rng'
-import { GEAR, MUSCLES, type Drop, type Gear, type Muscle } from './types'
+import { performed } from './stats'
+import { GEAR, MUSCLES, type Drop, type Gear, type Muscle, type Session } from './types'
 
 /** Local 'YYYY-MM-DD'. */
 export function isoDate(t: number): string {
@@ -93,4 +94,73 @@ export function drawDrop(bag: Bag, dropId: string, size: number, opts: { gear?: 
     if (i >= 0) exercises[i] = pick(poolFor(muscles[i], gear).filter((e) => e.compound), rng(`${dropId}|ex|${muscles[i]}`))
   }
   return { muscles, exerciseIds: exercises.map((e) => e.id), wild, bag: { ...b, cooldown: muscles } }
+}
+
+// ---------- Drop UI state (Sprint 5) ----------
+
+/** Opened and not finished (no clearedAt, not partial). Only one should exist at a time. */
+export const isOpen = (d: Drop) => !d.deleted && d.clearedAt == null && !d.partial
+
+/** Muscles the Focus sheet offers: eligible in the current bag, or in the next bag once this one has none left. */
+export function focusOptions(bag: Bag, gear: Gear[] = GEAR): Muscle[] {
+  const ok = (m: Muscle) => !bag.cooldown.includes(m) && poolFor(m, gear).length > 0
+  const here = MUSCLES.filter((m) => bag.slots.includes(m) && ok(m))
+  return here.length ? here : MUSCLES.filter(ok)
+}
+
+export type DropStatus =
+  | { kind: 'open'; drop: Drop; bonus: boolean } // opened, not finished
+  | { kind: 'waiting'; bonus: boolean } // today's scheduled drop, not opened yet
+  | { kind: 'cleared'; next?: string } // cleared a drop today
+  | { kind: 'next'; next?: string }
+
+/**
+ * What Home leads with (PRD section 3). `days` = scheduled days of this week and next ('YYYY-MM-DD'),
+ * `goal` = this week's mode number. Scheduled drops past it are Bonus (PRD 2.2 rule 5).
+ */
+export function dropStatus(drops: Drop[], days: string[], goal: number, now: number, weekStartMs: number): DropStatus {
+  const today = isoDate(now)
+  const live = drops.filter((d) => !d.deleted)
+  const clearedThisWeek = live.filter((d) => d.clearedAt != null && d.clearedAt >= weekStartMs && d.clearedAt <= now).length
+  const bonus = clearedThisWeek >= goal
+  // After a sync merge two drops can be open: show the newest.
+  const open = live.filter(isOpen).sort((a, b) => b.openedAt - a.openedAt)[0]
+  if (open) return { kind: 'open', drop: open, bonus: open.kind === 'scheduled' && bonus }
+  if (days.includes(today) && !live.some((d) => d.kind === 'scheduled' && d.day === today)) return { kind: 'waiting', bonus }
+  const next = days.find((d) => d > today)
+  return live.some((d) => d.clearedAt != null && isoDate(d.clearedAt) === today) ? { kind: 'cleared', next } : { kind: 'next', next }
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+/** 'YYYY-MM-DD' -> 'Thursday'. */
+export function weekdayOf(day: string): string {
+  const [y, m, d] = day.split('-').map(Number)
+  return WEEKDAYS[new Date(y, m - 1, d).getDay()]
+}
+
+export const nextDropLine = (next?: string) => (next ? `Next drop ${weekdayOf(next)}` : 'No drop scheduled')
+
+export function dropHeadline(s: DropStatus): string {
+  if (s.kind === 'open' || s.kind === 'waiting') return s.bonus ? 'Bonus drop waiting' : 'Drop waiting'
+  return s.kind === 'cleared' ? 'Drop cleared' : nextDropLine(s.next)
+}
+
+/**
+ * How many of the drop's exercises were done, using `performed()` (exercises marked done, or every
+ * exercise with sets if none were marked), since entries start pre-filled with one set (PRD 2.2 rule 4).
+ */
+export function dropOutcome(drop: Pick<Drop, 'exerciseIds'>, s: Session) {
+  const did = new Set(performed(s).map((e) => e.exerciseId))
+  const done = drop.exerciseIds.filter((id) => did.has(id)).length
+  return { done, total: drop.exerciseIds.length, cleared: done === drop.exerciseIds.length }
+}
+
+/** The drop once its session is finished: cleared, or partial (counts for the tower, no loot). */
+export function finishDrop(drop: Drop, s: Session, now: number): Drop {
+  return dropOutcome(drop, s).cleared ? { ...drop, clearedAt: now } : { ...drop, partial: true }
+}
+
+export function outcomeLine({ done, total, cleared }: { done: number; total: number; cleared: boolean }): string {
+  return cleared ? 'Drop cleared' : `${done}/${total} cleared. Finish all ${total} next time for loot.`
 }

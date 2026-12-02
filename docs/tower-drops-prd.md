@@ -669,12 +669,12 @@ No AI and no server. External touchpoints:
 - [x] Chill promotion nudge tile
 
 **Sprint 5: Drop UI** (depends on 4)
-- [ ] Home header states + crate tile + Summon / Focus / Free workout
-- [ ] `FocusSheet`
-- [ ] `/drop/:id` crate reveal (2.8), reduced-motion path, skip on tap
-- [ ] `startDropSession(drop)`; one-open-drop rule with the discard prompt
-- [ ] Done screen: cleared vs partial, sets `clearedAt`/`partial`
-- [ ] Bonus label for scheduled drops past the weekly number
+- [x] Home header states + crate tile + Summon / Focus / Free workout
+- [x] `FocusSheet`
+- [x] `/drop/:id` crate reveal (2.8), reduced-motion path, skip on tap
+- [x] `startDropSession(drop)`; one-open-drop rule with the discard prompt
+- [x] Done screen: cleared vs partial, sets `clearedAt`/`partial`
+- [x] Bonus label for scheduled drops past the weekly number
 
 **Sprint 6: Push yourself** (depends on 5)
 - [ ] `core/progression.ts`: `lastBest`, `targetFor`, `isPR` + tests (incl. 1 kg x 156 is not a PR, weight-up after 2 sessions at max, bodyweight, plank)
@@ -845,3 +845,13 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 4: `storage.migrateGoal()` runs on every launch from `main.tsx` and is a no-op once the goal from next Monday is 2 or more, so it fires once (again only if a pre-modes device syncs in a goal of 1).
 - Sprint 4: the current week's fill on Home uses `materialForWeek(week.count)`; the collapse animation uses `materialForHeight` (past towers carry no counts). The "{material} unlocks" chip on future slots went with `TIER_START`.
 - Sprint 4: Chill nudge. `chillStreak(tower, goals)` counts consecutive goal-hit weeks with goal 2 or less, back from last week (this week too once it is done). The tile shows when it is 4 or more, the mode from next Monday is Chill, and now >= `settings.chillNudgeHiddenUntil`. Both "Switch" and "Not now" set that to the Monday 4 weeks out, so it shows once; when it returns the headline uses the real count ("8 clean weeks").
+- Sprint 5: "logged" uses `performed()` (exercises marked done; if none are marked, every exercise with sets), because entries start pre-filled with one set. Cleared = every drop exercise performed; else partial. Set at Finish (`finishSession` in `data.ts`), shown on Done.
+- Sprint 5: Home status order: an open drop (header "Drop waiting", tile "Open drop" or "Resume drop" once its session exists), then today's unopened scheduled drop, then "Drop cleared" (a drop cleared today; the muted line adds "Next drop {day}"), then "Next drop {weekday}" (this week or next). The muted line under the header keeps the streak.
+- Sprint 5: Bonus = cleared drops this week (any kind, by `clearedAt`) have reached the week's goal; applies to today's scheduled drop, waiting or open.
+- Sprint 5: the crate tile sits in the bottom thumb slot where "Start workout" was. With no drop waiting or open, "Summon a drop" is the primary button there instead of a text button.
+- Sprint 5: the crate is opened (Drop created, `openedAt`) when "Open drop", Summon or a Focus muscle is tapped. Leaving the reveal keeps it open; reopening it skips the animation. A discarded scheduled drop is waiting again (the bag is untouched).
+- Sprint 5: one open workout overall. Starting a drop or a free workout while a draft session or an open drop exists asks the discard question; discard soft-deletes the draft (its drop cascades) and every open drop.
+- Sprint 5: "first drop ever" = no drop finished yet (cleared or partial).
+- Sprint 5: Focus sheet offers muscles with a regular slot in the open bags, not on cooldown, with a pool exercise for the owned gear. If none (empty bag, or only the wildcard left) it offers the next bag's muscles.
+- Sprint 5: reveal taps. A tap on the crate cracks it, then bursts it; a tap anywhere else (or during the card flight) skips to the cards. Reduced motion: the crate fades in and the cards fade in 0.7 s later with no taps. Cards show the muscle chip, name, sets x rep range and the easier version.
+- Sprint 5: added Section 3's "game art" and "crate reveal" overrides to `DESIGN.md` (battle playback waits for v3).
