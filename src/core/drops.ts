@@ -11,14 +11,10 @@ export function isoDate(t: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** The week's scheduled drop days ('YYYY-MM-DD', in order): `goal` days, no two adjacent while goal <= 4 (PRD 2.3). */
+/** The week's scheduled drop days ('YYYY-MM-DD', in order), with at least one rest day (PRD 2.3). */
 export function scheduleFor(weekStart: number, goal: number, dropSeed: string): string[] {
   const order = shuffle([0, 1, 2, 3, 4, 5, 6], rng(`${dropSeed}|week|${isoDate(weekStart)}`))
-  let days: number[] = []
-  for (const d of order) if (days.length < goal && !days.some((x) => Math.abs(x - d) === 1)) days.push(d)
-  // The greedy walk can stall at 3; Mon/Wed/Fri/Sun is the only 4 days with no two adjacent.
-  if (goal === 4 && days.length < 4) days = [0, 2, 4, 6]
-  for (const d of order) if (days.length < goal && !days.includes(d)) days.push(d)
+  const days = order.slice(0, Math.max(0, Math.min(goal, 6)))
   const s = new Date(weekStart)
   return days.sort((a, b) => a - b).map((d) => isoDate(new Date(s.getFullYear(), s.getMonth(), s.getDate() + d).getTime()))
 }

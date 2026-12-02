@@ -21,15 +21,15 @@ describe('buildWidgetState', () => {
   it('marks scheduled clears and keeps dates from partial, deleted and future clears waiting', () => {
     const { schedule } = buildWidgetState(local(11, 12), settings, [goal(5, 4)], [
       { kind: 'scheduled', day: '2026-01-05', clearedAt: local(5, 8) },
-      { kind: 'scheduled', day: '2026-01-07', clearedAt: local(7, 8), deleted: true },
-      { kind: 'scheduled', day: '2026-01-09' },
+      { kind: 'scheduled', day: '2026-01-09', clearedAt: local(9, 8), deleted: true },
+      { kind: 'scheduled', day: '2026-01-10' },
       { kind: 'scheduled', day: '2026-01-11', clearedAt: local(11, 13) },
       { kind: 'summon', day: '2026-01-11', clearedAt: local(11, 8) },
     ], [])
     expect(schedule.slice(0, 4)).toEqual([
       { day: '2026-01-05', cleared: true },
-      { day: '2026-01-07', cleared: false },
       { day: '2026-01-09', cleared: false },
+      { day: '2026-01-10', cleared: false },
       { day: '2026-01-11', cleared: false },
     ])
   })
@@ -41,7 +41,7 @@ describe('buildWidgetState', () => {
     expect(schedule.slice(0, 3)).toEqual([
       { day: '2026-01-05', cleared: true },
       { day: '2026-01-06', cleared: true },
-      { day: '2026-01-07', cleared: false },
+      { day: '2026-01-09', cleared: false },
     ])
   })
 

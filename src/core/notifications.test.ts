@@ -13,12 +13,12 @@ describe('dropNotifications', () => {
   })
 
   it('includes a future reminder today and excludes its time once reached', () => {
-    const goals = [goal(5, 4)] // Wednesday is scheduled in Grind.
-    const before = dropNotifications(local(7, 7, 29), settings, goals, [])
-    expect(before[0]).toEqual({ id: 20260107, day: '2026-01-07', at: new Date(local(7, 7, 30)) })
-    const at = dropNotifications(local(7, 7, 30), settings, goals, [])
-    expect(at.map((n) => n.id)).not.toContain(20260107)
-    expect(at.every((n) => n.at.getTime() > local(7, 7, 30))).toBe(true)
+    const goals = [goal(5, 4)]
+    const before = dropNotifications(local(9, 7, 29), settings, goals, [])
+    expect(before[0]).toEqual({ id: 20260109, day: '2026-01-09', at: new Date(local(9, 7, 30)) })
+    const at = dropNotifications(local(9, 7, 30), settings, goals, [])
+    expect(at.map((n) => n.id)).not.toContain(20260109)
+    expect(at.every((n) => n.at.getTime() > local(9, 7, 30))).toBe(true)
   })
 
   it('uses the goal in effect for each week within the 14 local dates', () => {
@@ -27,7 +27,7 @@ describe('dropNotifications', () => {
     expect(upcoming.map((n) => n.day)).toEqual([
       ...scheduleFor(local(5), 2, settings.dropSeed).filter((d) => d >= '2026-01-07'),
       ...scheduleFor(local(12), 5, settings.dropSeed),
-      '2026-01-19',
+      '2026-01-20',
     ])
     expect(upcoming.every((n) => n.at.getHours() === 18 && n.at.getMinutes() === 45)).toBe(true)
   })
@@ -35,11 +35,11 @@ describe('dropNotifications', () => {
   it('omits live cleared scheduled drops and keeps partial, deleted and summon days', () => {
     const upcoming = dropNotifications(local(5), settings, [goal(5, 4)], [
       { kind: 'scheduled', day: '2026-01-05', clearedAt: local(5, 7) },
-      { kind: 'scheduled', day: '2026-01-07' },
-      { kind: 'scheduled', day: '2026-01-09', clearedAt: local(9, 7), deleted: true },
+      { kind: 'scheduled', day: '2026-01-09' },
+      { kind: 'scheduled', day: '2026-01-10', clearedAt: local(10, 7), deleted: true },
       { kind: 'summon', day: '2026-01-11', clearedAt: local(11, 7) },
     ])
-    expect(upcoming.map((n) => n.id)).toEqual([20260107, 20260109, 20260111, 20260112, 20260114, 20260116, 20260118])
+    expect(upcoming.map((n) => n.id)).toEqual([20260109, 20260110, 20260111, 20260113, 20260114, 20260116, 20260117])
   })
 
   it('uses a safe default for an invalid imported time and accepts midnight', () => {

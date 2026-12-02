@@ -56,33 +56,27 @@ describe('isoDate', () => {
 describe('scheduleFor', () => {
   const idx = (days: string[]) => days.map((d) => WEEK.indexOf(d))
 
-  it('deals `goal` days inside the week, in order, the same every time', () => {
+  it('deals up to six unique days inside the week, in order, the same every time', () => {
     for (const seed of SEEDS)
       for (let goal = 1; goal <= 7; goal++) {
         const days = scheduleFor(MON, goal, seed)
-        expect(days).toHaveLength(goal)
+        expect(days).toHaveLength(Math.min(goal, 6))
         expect(idx(days).every((i, k, xs) => i >= 0 && (k === 0 || i > xs[k - 1]))).toBe(true)
         expect(scheduleFor(MON, goal, seed)).toEqual(days)
       }
   })
 
-  it('never puts two drops on adjacent days up to 4 a week', () => {
-    for (const seed of SEEDS)
-      for (let w = 0; w < 10; w++)
-        for (const goal of [2, 3, 4]) {
-          const days = scheduleFor(new Date(2026, 0, 5 + 7 * w).getTime(), goal, seed)
-          const i = days.map((d) => new Date(`${d}T00:00`).getTime())
-          expect(i.every((t, k) => k === 0 || t - i[k - 1] > 36e5 * 25), `${seed} w${w} goal ${goal}: ${days}`).toBe(true)
-        }
-  })
-
-  it('4 a week can only be Mon, Wed, Fri, Sun; 5 a week fills in', () => {
-    expect(idx(scheduleFor(MON, 4, 'x'))).toEqual([0, 2, 4, 6])
-    for (const seed of SEEDS) expect(new Set(scheduleFor(MON, 5, seed)).size).toBe(5)
+  it('takes the first shuffled days even when they are back to back', () => {
+    // The week seed shuffles to [3, 2, 6, 4, 0, 1, 5].
+    expect(idx(scheduleFor(MON, 4, 'x'))).toEqual([2, 3, 4, 6])
+    expect(idx(scheduleFor(MON, 7, 'x'))).toEqual([0, 1, 2, 3, 4, 6])
   })
 
   it('changes with the week and the seed', () => {
-    const weeks = new Set(Array.from({ length: 10 }, (_, w) => idx(scheduleFor(new Date(2026, 0, 5 + 7 * w).getTime(), 3, 'a')).join()))
+    const weeks = new Set(Array.from({ length: 10 }, (_, w) => {
+      const start = new Date(2026, 0, 5 + 7 * w).getTime()
+      return scheduleFor(start, 3, 'a').map(weekdayOf).join()
+    }))
     expect(weeks.size).toBeGreaterThan(1)
     expect(new Set(SEEDS.map((s) => scheduleFor(MON, 2, s).join())).size).toBeGreaterThan(1)
     expect(scheduleFor(new Date(2026, 0, 12).getTime(), 2, 'a').every((d) => d >= '2026-01-12' && d <= '2026-01-18')).toBe(true)

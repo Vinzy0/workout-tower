@@ -136,9 +136,9 @@ Sets are a target: the workout screen still allows "Next set" beyond it (existin
 ### 2.3 Scheduled days
 
 - Week = Monday 00:00 to Sunday 23:59 local (existing `weekStart`).
-- Number of scheduled days = the mode's number in effect for that week (`goalAt(goals, weekStart)`).
+- Number of scheduled days = `min(goalAt(goals, weekStart), 6)`, leaving at least one rest day each week.
 - Picked with a seeded RNG: `seed = settings.dropSeed + '|week|' + isoDate(weekStart)`. `dropSeed` is 16 random hex chars created on first launch and synced, so drops are identical on every device and not guessable from the source code.
-- Algorithm: shuffle days 0..6 (Mon = 0) with the seeded RNG; walk the shuffled list and accept a day if no accepted day is adjacent; stop at N. If N cannot be reached (N = 5), fill from the shuffled list ignoring adjacency.
+- Algorithm: shuffle days 0..6 (Mon = 0) with the seeded RNG, take the first N, and sort them in calendar order. Scheduled days may be back to back. The muscle cooldown (2.4) still applies.
 - A scheduled drop is available from 00:00 to 23:59 of its day. The notification fires at `settings.notifyAt` (default `07:30`).
 - Days earlier in the current week are not re-rolled after a mode change: mode changes apply from next Monday (2.5).
 
@@ -653,7 +653,7 @@ No AI and no server. External touchpoints:
 
 **Sprint 2: Drop engine (pure logic)** (depends on 1)
 - [x] `core/rng.ts` + tests (same seed = same output)
-- [x] `scheduleFor(weekStart, goal, dropSeed)` + tests (N days, non-adjacent when N <= 4, deterministic)
+- [x] `scheduleFor(weekStart, goal, dropSeed)` + tests (N days, at most 6, deterministic)
 - [x] `deriveBag(clearedDrops)` + `drawDrop(...)` with cooldown, wildcard, focus, compound rule + tests (every muscle once per bag, no repeats in a drop, cooldown respected across bag boundaries, compound present)
 - [x] `dropSize(height, isFirstDrop)` + test
 
@@ -828,7 +828,7 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 2: `Drop` and `DropKind` (Section 5, verbatim) were added to `core/types.ts` now because `deriveBag` reads drops; Dexie and the storage API stay in Sprint 3.
 - Sprint 2 (orchestrator): a muscle with zero pool candidates for the owned gear is ineligible at draw time, like cooldown (skipped, stays in the bag); the wildcard never resolves to it.
 - Sprint 2: if gear leaves fewer than `n` eligible muscles, the drop is dealt short rather than breaking cooldown (with no gear at all, size-4 drops alternate 4, 2). The compound rule is skipped if no drawn muscle has a compound for the owned gear.
-- Sprint 2: 2.3's greedy walk can stall at 3 days when N = 4, but the Sprint 2 test needs no adjacent days for N <= 4. Mon/Wed/Fri/Sun is the only such set, so N = 4 falls back to it when the walk stalls (in practice Grind is almost always Mon/Wed/Fri/Sun). One line in `scheduleFor` to change if random Grind days matter more than spacing.
+- Vince: scheduled days may be back to back; max 6 drop days a week
 - Sprint 2: `scheduleFor` returns `'YYYY-MM-DD'` strings (same format as `Drop.day`); `isoDate(t)` lives in `core/drops.ts`.
 - Sprint 2: `deriveBag(drops, dropSeed)` takes the seed (bag order needs it) and filters to cleared, non-deleted drops itself, ordered by `clearedAt` then `id`.
 - Sprint 2: bags are numbered from 0. Bag state is the undrawn slots of the open bags, oldest first, plus the next bag index and the cooldown muscles. Replay rules are in the `wild` line below.
