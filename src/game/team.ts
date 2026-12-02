@@ -20,10 +20,12 @@ type GameSettings = Pick<Settings, 'team' | 'dropSeed' | 'gear'>
 const DAY_MS = 24 * 60 * 60 * 1000
 const eraMult = (era: number) => 1 + CARD.eraStep * (era - 1)
 const starMult = (stars: number) => 1 + CARD.starStep * (stars - 1)
-const score = (card: OwnedCard) => RARITY_MULT[card.rarity] * eraMult(card.era) * starMult(card.stars)
+// Rarity and era have at most two decimal places each, and stars have one.
+const score = (card: OwnedCard) => Math.round(100_000 * RARITY_MULT[card.rarity] * eraMult(card.era) * starMult(card.stars))
+const roleFor = (muscle: Muscle) => Object.hasOwn(MUSCLE_ROLE, muscle) ? MUSCLE_ROLE[muscle] : undefined
 
 export function pullCard(dropId: string, muscles: readonly Muscle[], rarity: Rarity): Card | undefined {
-  const roles = muscles.map((muscle) => MUSCLE_ROLE[muscle]).filter(Boolean)
+  const roles = muscles.map(roleFor).filter((role) => role != null)
   if (roles.length === 0) return undefined
   const role = pick(roles, rng(`${dropId}|pull`))
   const candidates = CARDS.filter((card) => card.role === role && card.rarity === rarity)
@@ -119,7 +121,7 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
     const at = drop.clearedAt
     advanceWorld(at)
     for (const muscle of drop.muscles) {
-      const role = MUSCLE_ROLE[muscle]
+      const role = roleFor(muscle)
       if (!role) continue
       levels[role]++
       lastTrained[role] = at

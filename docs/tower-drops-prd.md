@@ -717,9 +717,9 @@ No AI and no server. External touchpoints:
 ### v3: The card game
 
 **Sprint 13: Game core** (depends on 9)
-- [ ] `cards.ts` (36 cards, 12 skills), `balance.ts`, `battle.ts` (turn order, skills, twists, crit, 30-turn cap), `team.ts` (pulls, stars, eras, role levels, tired, lineup defaults, campaign progress, victory lap, boss gate, loss reasons)
-- [ ] Tests: pulls deterministic per drop id; duplicates add stars up to 5 then bonus levels; later copies raise era; levels survive a swap; each skill and each twist has a unit test
-- [ ] Simulation test reproducing the 2.13 balance targets over 8 seeds (start from Appendix A) (Chill never beats the W1 boss within 12 drops; Steady balanced beats it within 18 drops in at least 7 of 8 seeds; Steady skipping legs, core and back, or arms never does within 18)
+- [x] `cards.ts` (36 cards, 12 skills), `balance.ts`, `battle.ts` (turn order, skills, twists, crit, 30-turn cap), `team.ts` (pulls, stars, eras, role levels, tired, lineup defaults, campaign progress, victory lap, boss gate, loss reasons)
+- [x] Tests: pulls deterministic per drop id; duplicates add stars up to 5 then bonus levels; later copies raise era; levels survive a swap; each skill and each twist has a unit test
+- [x] Simulation test reproducing the 2.13 balance targets over 8 seeds (start from Appendix A) (Chill never beats the W1 boss within 12 drops; Steady balanced beats it within 18 drops in at least 7 of 8 seeds; Steady skipping legs, core and back, or arms never does within 18)
 
 **Sprint 14: Cards and World 1 art** (depends on 13)
 - [ ] `Card.tsx` (2.15) for team and enemy cards, rarity frames, tired state
@@ -885,3 +885,4 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 13: Replay uses the current team settings with the cards owned at each clear. Tied default scores favor the most recent pull as in Appendix A, and tied loss reasons favor Tank or Fighter.
 - Sprint 13: A victory lap grants a second pull of the same drop rarity and muscles using `dropId + '|bonus'` as its ID for both seed suffixes. Show the boss gate once the boss is the current stage and the next season has opened.
 - Sprint 13: Battle history keeps the loss text and role level from the attempt. Its Focus suggestion uses the bag and gear at the time the history is viewed.
+- Sprint 13 (Vince): A synthetic drop that deals a skipped muscle is partial under 2.2 rule 4 and gives no pull, role levels, or stage attempt. The Appendix A training and rarity streams still advance as before.

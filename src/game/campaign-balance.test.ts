@@ -25,8 +25,8 @@ function syntheticDrops(seed: number, perWeek: number, skipped: readonly Muscle[
         const muscle = bag.pop()!
         if (!offered.includes(muscle)) offered.push(muscle)
       }
-      const muscles = offered.filter((muscle) => !skipped.includes(muscle))
-      if (muscles.length) {
+      const partial = offered.some((muscle) => skipped.includes(muscle))
+      if (offered.some((muscle) => !skipped.includes(muscle))) {
         rand() // Preserve the reference stream's role draw. The game uses the drop ID instead.
         rand() // Preserve its style draw. These scenarios have no legendary drops.
       }
@@ -35,8 +35,8 @@ function syntheticDrops(seed: number, perWeek: number, skipped: readonly Muscle[
       const at = date.getTime()
       drops.push({
         id: `balance-${seed}-${drops.length + 1}`, kind: 'scheduled', day: isoDate(at),
-        openedAt: at, updatedAt: at, clearedAt: muscles.length ? at : undefined,
-        partial: !muscles.length, rarity, muscles, exerciseIds: [...muscles], sets: 3,
+        openedAt: at, updatedAt: at, clearedAt: partial ? undefined : at,
+        partial, rarity, muscles: offered, exerciseIds: [...offered], sets: 3,
       })
     }
   }
