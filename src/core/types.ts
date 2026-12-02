@@ -40,6 +40,7 @@ export type Session = {
   startedAt?: number // set when finished
   finished: boolean
   entries: Entry[]
+  dropId?: string // present for drop sessions; presetId is '' for them
   updatedAt: number
   deleted?: boolean
 }
@@ -94,17 +95,19 @@ export type Settings = {
   picker?: Picker
   profile?: Profile
   gear?: Gear[] // owned gear; missing = GEAR (all owned)
+  dropSeed?: string // 16 hex chars, created on first launch (storage.ensureDropSeed), synced
   updatedAt: number
 }
 
 export type DataDump = {
   app: 'workout-tower'
-  version: 1
+  version: 1 | 2
   updatedAt: number
   exercises: Exercise[]
   presets: Preset[]
   sessions: Session[]
   goals: GoalChange[]
+  drops?: Drop[] // missing in version 1 dumps
   settings: Settings | null
 }
 

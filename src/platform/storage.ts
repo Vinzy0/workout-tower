@@ -2,7 +2,7 @@
 // Capacitor keeps working with this (IndexedDB exists in the WebView); see NATIVE_MIGRATION.md.
 import Dexie, { type Table } from 'dexie'
 import { mergeDumps } from '../core/merge'
-import type { DataDump, Exercise, GoalChange, Preset, Session, Settings } from '../core/types'
+import type { DataDump, Drop, Exercise, GoalChange, Preset, Session, Settings } from '../core/types'
 
 type Kv = { id: string; value: unknown }
 type Photo = { id: string; data: string } // id = session id, data = JPEG data URL
@@ -16,6 +16,7 @@ class Db extends Dexie {
   kv!: Table<Kv, string> // device-local state that is never synced (sync status, last-seen tower)
   photos!: Table<Photo, string> // workout photos, device-only (too big for the Drive JSON)
   thumbs!: Table<Photo, string> // small square versions for the calendar
+  drops!: Table<Drop, string>
 
   constructor() {
     super('workout-tower')
@@ -28,6 +29,7 @@ class Db extends Dexie {
       kv: 'id',
     })
     this.version(2).stores({ photos: 'id', thumbs: 'id' })
+    this.version(3).stores({ drops: 'id, day, clearedAt' })
   }
 }
 
@@ -54,11 +56,19 @@ export const storage = {
   getSession: (id: string) => db.sessions.get(id),
   putSession: (s: Session) => db.sessions.put({ ...s, updatedAt: now() }),
   deleteSession: async (id: string) => {
+    const s = await db.sessions.get(id)
     await db.sessions.update(id, { deleted: true, updatedAt: now() })
+    if (s?.dropId) await storage.deleteDrop(s.dropId)
     await db.photos.delete(id)
     await db.thumbs.delete(id)
   },
   getDraft: async () => alive(await db.sessions.toArray()).find((s) => !s.finished),
+
+  // Drops
+  listDrops: async () => alive(await db.drops.orderBy('day').toArray()),
+  getDrop: (id: string) => db.drops.get(id),
+  putDrop: (d: Drop) => db.drops.put({ ...d, updatedAt: now() }),
+  deleteDrop: (id: string) => db.drops.update(id, { deleted: true, updatedAt: now() }),
 
   // Workout photos (one per session)
   getPhoto: async (id: string) => (await db.photos.get(id))?.data,
@@ -86,6 +96,14 @@ export const storage = {
   getSettings: async (): Promise<Settings> =>
     (await db.settings.get('settings')) ?? { id: 'settings', unit: 'kg', updatedAt: 0 },
   putSettings: (s: Settings) => db.settings.put({ ...s, updatedAt: now() }),
+  /** Run on every launch. A brand-new settings record keeps updatedAt 0, so restored or synced settings still win. */
+  ensureDropSeed: () =>
+    db.transaction('rw', db.settings, async () => {
+      const s = await db.settings.get('settings')
+      if (s?.dropSeed) return
+      const dropSeed = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('')
+      await db.settings.put(s ? { ...s, dropSeed, updatedAt: now() } : { id: 'settings', unit: 'kg', dropSeed, updatedAt: 0 })
+    }),
 
   // Device-local key/value
   getKv: async <T>(id: string): Promise<T | undefined> => (await db.kv.get(id))?.value as T | undefined,
@@ -93,26 +111,28 @@ export const storage = {
 
   // Full export / import (manual backup + Drive file)
   async exportAll(): Promise<DataDump> {
-    const [exercises, presets, sessions, goals, settings] = await Promise.all([
+    const [exercises, presets, sessions, goals, drops, settings] = await Promise.all([
       db.exercises.toArray(),
       db.presets.toArray(),
       db.sessions.toArray(),
       db.goals.toArray(),
+      db.drops.toArray(),
       db.settings.get('settings'),
     ])
-    const all = [...exercises, ...presets, ...sessions, ...goals, ...(settings ? [settings] : [])]
+    const all = [...exercises, ...presets, ...sessions, ...goals, ...drops, ...(settings ? [settings] : [])]
     const updatedAt = Math.max(0, ...all.map((r) => r.updatedAt))
-    return { app: 'workout-tower', version: 1, updatedAt, exercises, presets, sessions, goals, settings: settings ?? null }
+    return { app: 'workout-tower', version: 2, updatedAt, exercises, presets, sessions, goals, drops, settings: settings ?? null }
   },
 
   /** Merges `incoming` into local data by id + updatedAt. Nothing local is lost. */
   async importMerge(incoming: DataDump) {
     const merged = mergeDumps(await storage.exportAll(), incoming)
-    await db.transaction('rw', [db.exercises, db.presets, db.sessions, db.goals, db.settings], async () => {
+    await db.transaction('rw', [db.exercises, db.presets, db.sessions, db.goals, db.drops, db.settings], async () => {
       await db.exercises.bulkPut(merged.exercises)
       await db.presets.bulkPut(merged.presets)
       await db.sessions.bulkPut(merged.sessions)
       await db.goals.bulkPut(merged.goals)
+      await db.drops.bulkPut(merged.drops ?? [])
       if (merged.settings) await db.settings.put(merged.settings)
     })
   },

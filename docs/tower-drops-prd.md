@@ -657,10 +657,10 @@ No AI and no server. External touchpoints:
 - [x] `dropSize(height, isFirstDrop)` + test
 
 **Sprint 3: Drop storage and sync** (depends on 2)
-- [ ] `Drop` type, Dexie version 3, storage API
-- [ ] `Session.dropId`; session delete cascades to its drop
-- [ ] Dump version 2, `mergeDumps` for drops, version 1 import test
-- [ ] `settings.dropSeed` created on first launch
+- [x] `Drop` type, Dexie version 3, storage API
+- [x] `Session.dropId`; session delete cascades to its drop
+- [x] Dump version 2, `mergeDumps` for drops, version 1 import test
+- [x] `settings.dropSeed` created on first launch
 
 **Sprint 4: Modes and tower blocks** (depends on 3)
 - [ ] Mode picker in onboarding (replaces goal step) and Profile; writes `GoalChange` for next Monday
@@ -836,3 +836,7 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 2: "first drop ever: 1 set" applies only at streak height 0 to 1, as the table row says.
 - Sprint 2: `drawDrop` also returns the bag as it will be once the drop clears; the tests check that it equals `deriveBag` replaying the drop.
 - Sprint 2 fix: `Drop.wild?: Muscle` records what the wildcard resolved to (set from `drawDrop`'s return). Replay spends the wildcard only for `wild`; every other muscle takes its first regular slot in bag order (possibly in a later bag), so deleted or merged clears never spend the wildcard for a regular slot. A drop draws at most one wildcard (a second one, met after crossing into a new bag, is skipped and stays) so one field is enough. No back-compat branch for drops without `wild`: none were ever stored before this field, and a new drop without a wildcard also has no `wild`.
+- Sprint 3: `Settings.dropSeed` is optional in the type (older records and the default before first launch lack it). `storage.ensureDropSeed()` runs from `main.tsx` on every launch: a settings record created only for the seed gets `updatedAt: 0`, so restoring a backup or syncing Drive on a fresh install still wins (as before, when a fresh install had no settings record); adding a seed to existing settings bumps `updatedAt`, so two upgraded devices converge on one seed.
+- Sprint 3: `mergeDumps` keeps the other side's `dropSeed` when the winning settings have none (written by a pre-drops app version), so the schedule never silently changes.
+- Sprint 3: `DataDump.version` is `1 | 2` with `drops` optional on input (version 1); exports and merges are always version 2 with `drops`. `isDump` rejects a `drops` that is present but not a list.
+- Sprint 3: the delete cascade follows `Session.dropId`; `listDrops` returns live drops ordered by `day`.
