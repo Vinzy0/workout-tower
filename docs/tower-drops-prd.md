@@ -682,9 +682,9 @@ No AI and no server. External touchpoints:
 - [x] PR chips and confetti on Done; `drop.prs` saved
 
 **Sprint 7: Notifications** (depends on 5)
-- [ ] `platform/notifications.ts` (native + web no-op), install plugin `^8`, `npx cap sync android`
-- [ ] Reschedule logic (2.9), permission after first cleared drop, Profile banner and notification time setting
-- [ ] Tap listener navigates to Home
+- [x] `platform/notifications.ts` (native + web no-op), install plugin `^8`, `npx cap sync android`
+- [x] Reschedule logic (2.9), permission after first cleared drop, Profile banner and notification time setting
+- [x] Tap listener navigates to Home
 
 **Sprint 8: Android widget** (depends on 7)
 - [ ] Install `capacitor-widget-bridge`, `platform/widget.ts` (native + web no-op)
@@ -858,3 +858,4 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 6 (orchestrator): targets and PRs use the exercise's library rep range (`repMin < repMax`); custom exercises and retired `pool: false` items (whose `repMin == repMax`) get no target line and never a PR chip, showing only the "last time" line (or first-time defaults copy). In `lb` mode, `stepSize` is the weight wheel's configured increment converted to kg via `toKg(stepSize, unit)`.
 - Sprint 6: `finishSession` runs inside an atomic `storage.putFinishedSession` transaction so the finished session and `drop.prs` save together and double-taps cannot finish twice; Done derives per-exercise progress with `workoutProgress(s, sessions)` so page reloads keep PR chips and muted lines for both drops and presets.
 - Sprint 6: Done reuses `Confetti` scaled by outcome (baseline 30 pieces with no PR, 56 for a rep PR, 96 larger pieces for a weight PR) and skips confetti and intro spring motion when `prefers-reduced-motion` is active.
+- Sprint 7: The 14-day window starts today in local time and counts today's reminder only before `notifyAt`. The automatic prompt is tracked per device and runs after the first local clear with notifications installed, unless Profile already requested it. Reminders can fire during idle with inexact alarms. Partial drops stay eligible under the cleared-only filter, and notification taps use the normal Home state.

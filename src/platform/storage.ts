@@ -73,7 +73,9 @@ export const storage = {
       const drop = s.dropId ? await storage.getDrop(s.dropId) : undefined
       if (drop && !drop.deleted) {
         const prs = progress.filter((p) => p.kind === 'pr').map((p) => p.exerciseId)
-        await storage.putDrop({ ...finishDrop(drop, s, s.date), prs })
+        const finishedDrop = finishDrop(drop, s, s.date)
+        await storage.putDrop({ ...finishedDrop, prs })
+        return finishedDrop.clearedAt === s.date
       }
     }),
   deleteSession: async (id: string) => {
@@ -87,6 +89,7 @@ export const storage = {
 
   // Drops
   listDrops: async () => alive(await db.drops.orderBy('day').toArray()),
+  listClearedDrops: async () => alive(await db.drops.where('clearedAt').aboveOrEqual(0).toArray()),
   getDrop: (id: string) => db.drops.get(id),
   putDrop: (d: Drop) => db.drops.put({ ...d, updatedAt: now() }),
   deleteDrop: (id: string) => db.drops.update(id, { deleted: true, updatedAt: now() }),

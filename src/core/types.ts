@@ -97,6 +97,7 @@ export type Settings = {
   profile?: Profile
   gear?: Gear[] // owned gear; missing = GEAR (all owned)
   dropSeed?: string // 16 hex chars, created on first launch (storage.ensureDropSeed), synced
+  notifyAt?: string // local HH:MM, defaults to 07:30
   chillNudgeHiddenUntil?: number // "Ready for Steady?" tile stays hidden until then (ms)
   updatedAt: number
 }
