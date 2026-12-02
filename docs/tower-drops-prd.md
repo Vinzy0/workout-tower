@@ -691,7 +691,7 @@ No AI and no server. External touchpoints:
 - [x] Install `capacitor-widget-bridge`, `platform/widget.ts` (native + web no-op)
 - [x] Java `DropWidget`, layout, provider XML, manifest receiver
 - [x] Write `state` on every drop/tower change; register widget; "Add widget" in Profile
-- [ ] Confirm the APK builds in CI
+- [x] Confirm the APK builds in CI
 
 ### v2: Loot
 
@@ -865,3 +865,4 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 9: `Drop.golden?: boolean` stores the crate's golden roll alongside rarity and combo. Older drops keep their stored common rarity and count toward pity if cleared.
 - Sprint 9: The legendary pulse follows the fifth shake. The combo banner enters above Start after the last card lands, so it stays visible while the cards scroll.
 - Sprint 9: Done shows `Loot earned · {rarity}` on a saved clear.
+- Sprint 8: CI builds the APK on workflow_dispatch for any branch, but publishes the "apk" release only from main, so feature-branch checks never replace Tower.apk.
