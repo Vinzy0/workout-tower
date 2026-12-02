@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { isoDate } from '../core/drops'
 import { addWeeks } from '../core/tower'
 import type { Drop, Muscle, Rarity } from '../core/types'
+import { BATTLE, SKILLS } from './balance'
 import { CARDS } from './cards'
 import { deriveGame, pullCard } from './team'
 
@@ -81,6 +82,20 @@ describe('pulls and lineup', () => {
   })
 })
 
+it('starts the tired clock for never-trained roles at the first clear', () => {
+  expect(deriveGame([], {}, EPOCH).lineup.every(({ tired }) => !tired)).toBe(true)
+
+  const first = clear('first-legs', ['quads'])
+  const deadline = EPOCH + 21 * DAY
+  const before = deriveGame([first], {}, deadline - 1)
+  expect(before.battles[0].lineup.every(({ tired }) => !tired)).toBe(true)
+  expect(before.tired.mage).toBe(false)
+  const next = clear('next-legs', ['hams'], 'common', deadline)
+  const after = deriveGame([first, next], {}, deadline)
+  expect(after.lineup.find(({ role }) => role === 'mage')).toMatchObject({ tired: true, level: 0 })
+  expect(after.battles[1].lineup.find(({ role }) => role === 'mage')).toMatchObject({ tired: true, level: 0 })
+})
+
 it('marks a role tired after 21 days and clears tired on the next cleared hit for either muscle', () => {
   const trained = clear('archer', ['biceps'], 'epic')
   const deadline = EPOCH + 21 * DAY
@@ -138,9 +153,28 @@ describe('campaign', () => {
     expect(game.pulls.at(-1)).toMatchObject({ extra: false, isNew: false, card: { id: 'kael', era: 2, stars: 5 } })
     expect(game.owned.find(({ id }) => id === 'kael')).toMatchObject({ era: 2, stars: 5 })
   })
+
+  it('exposes Heavy enemy stats that match starting HP and damage in turn one', () => {
+    const next = clear('world-2', ['triceps'], 'legendary', SEASON_TWO)
+    const battle = deriveGame([...throughBoss, next], {}, SEASON_TWO).battles.at(-1)!
+    expect(battle.enemy).toMatchObject({ name: 'Orc', twist: 'heavy' })
+    const hits = battle.result.turns[0].actions.filter((action) => action.kind === 'damage')
+    const firstHit = hits.find(({ target }) => target === 'enemy')!
+    expect(battle.enemy.maxHp).toBeCloseTo(firstHit.hpAfter + firstHit.amount)
+
+    const tank = battle.lineup[0]
+    expect(tank.skill).toBe('borra')
+    const damage = Math.round(battle.enemy.atk - tank.def * BATTLE.defenseMult)
+    expect(hits.find(({ actor }) => actor === 'enemy')).toMatchObject({
+      target: tank.id, amount: Math.round(damage * SKILLS.borra.damageTaken), fell: false,
+    })
+    expect(deriveGame(throughBoss, {}, SEASON_TWO).enemy).toEqual(battle.enemy)
+  })
 })
 
 describe('loss reasons', () => {
+  const firstClearAt = EPOCH - 21 * DAY // Start the inactivity clock before the later tank and healer training.
+
   it('names the lower-level defense role when the team falls', () => {
     const tank = deriveGame([clear('quads', ['quads'])], {}, EPOCH).battles[0]
     expect(tank.result).toMatchObject({ won: false, loss: 'team-fell' })
@@ -154,9 +188,10 @@ describe('loss reasons', () => {
 
   it('names Fighter on a tied turn-limit loss', () => {
     const training: Muscle[][] = [['hams'], ['core', 'quads'], ['back', 'hams'], ['quads'], ['hams']]
-    const drops = training.map((muscles, i) => clear(`fighter-cap-${i}`, muscles, 'legendary', EPOCH + i * DAY))
+    const drops = training.map((muscles, i) => clear(`fighter-cap-${i}`, muscles, 'legendary', i === 0 ? firstClearAt : EPOCH + i * DAY))
     const battle = deriveGame(drops, {}, EPOCH + 4 * DAY).battles.at(-1)
     expect(battle?.result).toMatchObject({ won: false, loss: 'turn-limit' })
+    expect(battle?.result.turns).toHaveLength(30)
     expect(battle?.lossReason).toEqual({ role: 'fighter', level: 0, message: 'Your Fighter is level 0. Arms are undertrained.',
       muscles: ['biceps', 'triceps'], trainMuscle: 'biceps' })
   })
@@ -166,11 +201,12 @@ describe('loss reasons', () => {
       ['core'], ['back', 'hams', 'triceps'], ['quads', 'hams'], ['back', 'hams'], ['quads', 'hams'],
       ['core'], ['quads'], ['quads', 'hams'], ['quads', 'hams'], ['back', 'hams'],
     ]
-    const drops = training.map((muscles, i) => clear(`cap-${i}`, muscles, 'legendary', EPOCH + i * DAY))
+    const drops = training.map((muscles, i) => clear(`cap-${i}`, muscles, 'legendary', i === 0 ? firstClearAt : EPOCH + i * DAY))
     const game = deriveGame(drops, {}, EPOCH + 9 * DAY)
     expect(game.levels.fighter).toBeGreaterThan(game.levels.mage)
     const battle = game.battles.at(-1)
     expect(battle?.result).toMatchObject({ won: false, loss: 'turn-limit' })
+    expect(battle?.result.turns).toHaveLength(30)
     expect(battle?.lossReason).toEqual({ role: 'mage', level: 0, message: 'Your Mage is level 0. Chest and shoulders are undertrained.',
       muscles: ['chest', 'shoulders'], trainMuscle: 'chest' })
   })

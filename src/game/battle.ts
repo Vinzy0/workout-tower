@@ -17,10 +17,10 @@ export function enemyFor(world: number, stage: number): Enemy {
   }
 }
 
-export function enemyStats(enemy: Stats, twist: Twist): Stats {
+export function enemyStats({ atk, def, maxHp }: Stats, twist: Twist): Stats {
   return twist === 'heavy'
-    ? { ...enemy, atk: enemy.atk * TWISTS.heavy.atk, maxHp: enemy.maxHp * TWISTS.heavy.hp }
-    : { atk: enemy.atk, def: enemy.def, maxHp: enemy.maxHp }
+    ? { atk: atk * TWISTS.heavy.atk, def, maxHp: maxHp * TWISTS.heavy.hp }
+    : { atk, def, maxHp }
 }
 
 type Move = Skill | Exclude<Twist, 'none' | 'heavy' | 'ethereal'> | 'attack' | 'heal'

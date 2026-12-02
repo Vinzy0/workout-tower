@@ -4,7 +4,7 @@ import { pick, rng } from '../core/rng'
 import { addWeeks } from '../core/tower'
 import type { Drop, Muscle, Rarity, Role, Settings } from '../core/types'
 import { BOSS_STAGE, CARD, DEFAULT_ORDER, RARITY_MULT, ROLE_STATS } from './balance'
-import { enemyFor, simulate, type BattleResult, type CombatCard, type Enemy } from './battle'
+import { enemyFor, enemyStats, simulate, type BattleResult, type CombatCard, type Enemy } from './battle'
 import { CARDS, STARTERS, type Card } from './cards'
 
 type OwnedCard = Card & { stars: number; era: number }
@@ -23,6 +23,7 @@ const starMult = (stars: number) => 1 + CARD.starStep * (stars - 1)
 // Rarity and era have at most two decimal places each, and stars have one.
 const score = (card: OwnedCard) => Math.round(100_000 * RARITY_MULT[card.rarity] * eraMult(card.era) * starMult(card.stars))
 const roleFor = (muscle: Muscle) => Object.hasOwn(MUSCLE_ROLE, muscle) ? MUSCLE_ROLE[muscle] : undefined
+const effectiveEnemy = (enemy: Enemy): Enemy => ({ ...enemy, ...enemyStats(enemy, enemy.twist) })
 
 export function pullCard(dropId: string, muscles: readonly Muscle[], rarity: Rarity): Card | undefined {
   const roles = muscles.map(roleFor).filter((role) => role != null)
@@ -55,6 +56,7 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
   const cleared = live.flatMap((drop) => drop.partial || drop.clearedAt == null || drop.clearedAt > now
     ? [] : [{ ...drop, clearedAt: drop.clearedAt }])
     .sort((a, b) => a.clearedAt - b.clearedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const firstClearAt = cleared[0]?.clearedAt ?? now
   const season = seasonOf(live, now)
   const opensAt = (world: number) => addWeeks(season.epoch, (world - 1) * SEASON_WEEKS)
   const levels: Record<Role, number> = { tank: 0, fighter: 0, mage: 0, healer: 0 }
@@ -87,7 +89,7 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
   }
 
   const tiredAt = (at: number) => Object.fromEntries(DEFAULT_ORDER.map((role) => [role,
-    at - (lastTrained[role] ?? -Infinity) >= CARD.tiredDays * DAY_MS,
+    at - (lastTrained[role] ?? firstClearAt) >= CARD.tiredDays * DAY_MS,
   ])) as Record<Role, boolean>
 
   const teamAt = (at: number) => {
@@ -133,10 +135,10 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
     }
 
     const { lineup } = teamAt(at)
-    const enemy = enemyFor(world, stage)
+    const baseEnemy = enemyFor(world, stage)
     const crit = Boolean(drop.prs?.length)
-    const result = simulate(lineup, enemy, enemy.twist, crit)
-    const battle: CampaignBattle = { dropId: drop.id, at, world, stage, lineup, enemy, crit, result }
+    const result = simulate(lineup, baseEnemy, baseEnemy.twist, crit)
+    const battle: CampaignBattle = { dropId: drop.id, at, world, stage, lineup, enemy: effectiveEnemy(baseEnemy), crit, result }
     if (!result.won) {
       eligible ??= focusOptions(deriveBag(cleared, settings.dropSeed ?? ''), settings.gear)
       battle.lossReason = explainLoss(result.loss, levels, eligible)
@@ -150,7 +152,7 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
   const { lineup, tired, statsFor } = teamAt(now)
   const victoryLap = stage > BOSS_STAGE
   const bossGate = stage === BOSS_STAGE && now >= opensAt(world + 1)
-  const enemy = victoryLap ? undefined : enemyFor(world, stage)
+  const enemy = victoryLap ? undefined : effectiveEnemy(enemyFor(world, stage))
   return {
     owned: [...owned.values()].map(statsFor), levels, tired, lineup, season, world, stage,
     victoryLap, bossGate, enemy, pulls, battles,

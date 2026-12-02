@@ -886,3 +886,4 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 13: A victory lap grants a second pull of the same drop rarity and muscles using `dropId + '|bonus'` as its ID for both seed suffixes. Show the boss gate once the boss is the current stage and the next season has opened.
 - Sprint 13: Battle history keeps the loss text and role level from the attempt. Its Focus suggestion uses the bag and gear at the time the history is viewed.
 - Sprint 13 (Vince): A synthetic drop that deals a skipped muscle is partial under 2.2 rule 4 and gives no pull, role levels, or stage attempt. The Appendix A training and rarity streams still advance as before.
+- Sprint 13: A never-trained role starts its 21-day tired clock at the first cleared drop. With no cleared drops, all roles start fresh.
