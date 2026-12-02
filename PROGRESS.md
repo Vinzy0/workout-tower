@@ -1,0 +1,6 @@
+# Drops progress
+
+Builders and reviewers: Claude Opus 5.5 first, then GPT-6.2 Sol, then Gemini 4 Neon. Reviews of sprints 2, 6, 9 and 13 go to a different provider than the builder.
+
+| Sprint | Builder | Reviewer | Commit | Notes |
+|---|---|---|---|---|
