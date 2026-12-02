@@ -727,10 +727,10 @@ No AI and no server. External touchpoints:
 - [x] Skeleton, Skeleton King overlay, crate sprite
 
 **Sprint 15: Team tab, pulls and battles** (depends on 14)
-- [ ] Pull card at the end of the crate reveal
-- [ ] `/team` tab in `BottomNav` (Section 3): enemy card, lineup, swap sheet, drag to reorder
-- [ ] Battle playback on Done with the 2.15 animations
-- [ ] Loss reason + "Train it now" → Focus drop
+- [x] Pull card at the end of the crate reveal
+- [x] `/team` tab in `BottomNav` (Section 3): enemy card, lineup, swap sheet, drag to reorder
+- [x] Battle playback on Done with the 2.15 animations
+- [x] Loss reason + "Train it now" → Focus drop
 
 **Sprint 16: Collection and modes** (depends on 15)
 - [ ] `/collection` screen
@@ -889,3 +889,7 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 13: A never-trained role starts its 21-day tired clock at the first cleared drop. With no cleared drops, all roles start fresh.
 - Sprint 14: Enemy cards show global stage `g` in the `Lv` badge (the model has no enemy level); regular enemies use the common `#A9ABAF` 2 px frame and bosses use a 3 px `#D9BE55` frame with a Phosphor crown icon.
 - Sprint 14: Card stats display rounded integers (`Math.round`), and `Card` scales padding and font size with a `@min-[130px]` container query so 4-up phone lineups do not wrap names or numbers. `SKILL_TEXT` in `src/game/cards.ts` and `Card`'s optional `showSkill` prop expose skill copy for Sprint 15's detail sheet.
+- Sprint 15: Endless Climb and Collection show on `/team` as disabled "Coming soon" rows (displaying `endlessBest` if set and `{owned}/36 collected`) until Sprint 16 implements them; Boss Rush remains hidden until Sprint 16 adds its availability rule.
+- Sprint 15: Crate reveal previews the pull via `previewPull` (current role level and tired state, next star count or `New!` / `+1 level` past 5 stars) inside the scrollable card list after the combo banner so the Start button stays pinned.
+- Sprint 15: Lineup drag-to-reorder uses `motion/react` `Reorder.Group` (`axis="x"`) saving on drag end, paired with Left/Right position buttons inside the card detail sheet as an accessible fallback.
+- Sprint 15: `BattlePlayback` plays up to 8 turns of 2.15 animations (jumping straight to the end state under `prefers-reduced-motion` and resetting unit transforms on skip), is shared by Done and `/team`'s "Last battle" sheet, and launches Focus drops via `launchFocusDrop` (rechecking bag eligibility and the one-open-drop discard prompt). Added the battle playback override to `DESIGN.md`.

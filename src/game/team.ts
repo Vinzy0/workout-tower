@@ -7,14 +7,16 @@ import { BOSS_STAGE, CARD, DEFAULT_ORDER, RARITY_MULT, ROLE_STATS } from './bala
 import { enemyFor, enemyStats, simulate, type BattleResult, type CombatCard, type Enemy } from './battle'
 import { CARDS, STARTERS, type Card } from './cards'
 
-type OwnedCard = Card & { stars: number; era: number }
+export type OwnedCard = Card & { stars: number; era: number }
 export type TeamCard = OwnedCard & CombatCard & { level: number; tired: boolean }
 export type Pull = { dropId: string; extra: boolean; card: OwnedCard; isNew: boolean; bonusLevel: boolean }
-type LossReason = { role: Role; level: number; message: string; muscles: readonly Muscle[]; trainMuscle?: Muscle }
-type CampaignBattle = {
+export type LossReason = { role: Role; level: number; message: string; muscles: readonly Muscle[]; trainMuscle?: Muscle }
+export type CampaignBattle = {
   dropId: string; at: number; world: number; stage: number; lineup: TeamCard[]
   enemy: Enemy; crit: boolean; result: BattleResult; lossReason?: LossReason
 }
+export type GameState = ReturnType<typeof deriveGame>
+export type PullPreview = { card: TeamCard; isNew: boolean; bonusLevel: boolean; label: 'New!' | '+1 star' | '+1 level' }
 
 type GameSettings = Pick<Settings, 'team' | 'dropSeed' | 'gear'>
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -157,4 +159,28 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
     owned: [...owned.values()].map(statsFor), levels, tired, lineup, season, world, stage,
     victoryLap, bossGate, enemy, pulls, battles,
   }
+}
+
+/** Previews the card an open drop will pull once cleared, without changing game state. */
+export function previewPull(drop: Pick<Drop, 'id' | 'muscles' | 'rarity'>, game: GameState): PullPreview | undefined {
+  const pulled = pullCard(drop.id, drop.muscles, drop.rarity)
+  if (!pulled) return undefined
+  const prior = game.owned.find((card) => card.id === pulled.id)
+  const isNew = !prior
+  const bonusLevel = prior?.stars === CARD.maxStars
+  const stars = Math.min(CARD.maxStars, (prior?.stars ?? 0) + 1)
+  const era = Math.max(game.world, prior?.era ?? game.world)
+  const level = game.levels[pulled.role]
+  const tired = game.tired[pulled.role]
+  const power = (CARD.basePower + CARD.powerPerLevel * level)
+    * RARITY_MULT[pulled.rarity] * eraMult(era) * starMult(stars) * (tired ? CARD.tiredMult : 1)
+  const healerPower = game.lineup.find((card) => card.role === 'healer')?.power ?? power
+  const aura = CARD.healerAura * healerPower
+  const lean = ROLE_STATS[pulled.role]
+  const card: TeamCard = {
+    ...pulled, stars, era, level, tired, power,
+    atk: lean.atk * power, def: lean.def * power, maxHp: lean.hp * power + aura,
+  }
+  const label = isNew ? 'New!' : bonusLevel ? '+1 level' : '+1 star'
+  return { card, isNew, bonusLevel, label }
 }

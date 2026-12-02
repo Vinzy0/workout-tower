@@ -1,4 +1,4 @@
-import { CalendarCheck, ChartLineUp, Stack, type Icon } from '@phosphor-icons/react'
+import { CalendarCheck, ChartLineUp, Stack, Sword, type Icon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { haptics } from '../platform/haptics'
@@ -7,9 +7,10 @@ const TABS: { to: string; label: string; Icon: Icon }[] = [
   { to: '/history', label: 'History', Icon: CalendarCheck },
   { to: '/', label: 'Tower', Icon: Stack },
   { to: '/stats', label: 'Stats', Icon: ChartLineUp },
+  { to: '/team', label: 'Team', Icon: Sword },
 ]
 
-/** Layout for the three main tabs: page on top, thumb-zone tab bar at the bottom. */
+/** Layout for the four main tabs: page on top, thumb-zone tab bar at the bottom. */
 export function TabsLayout() {
   const { pathname } = useLocation()
   return (

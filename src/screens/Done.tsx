@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { autoBackup } from '../backup'
+import { BattlePlayback } from '../components/BattlePlayback'
 import { Confetti } from '../components/Confetti'
 import { toast } from '../components/toast'
 import { dropOutcome, outcomeLine } from '../core/drops'
@@ -12,6 +13,7 @@ import { workoutProgress } from '../core/progression'
 import { performed } from '../core/stats'
 import { computeTower } from '../core/tower'
 import { fmtNum, toDisplay } from '../core/units'
+import { useGame } from '../game/useGame'
 import { pickPhoto, resize } from '../platform/camera'
 import { haptics } from '../platform/haptics'
 import { sound } from '../platform/sound'
@@ -28,7 +30,8 @@ export function Done() {
   const goals = useLiveQuery(storage.listGoals)
   const drop = useLiveQuery(async () => (s?.dropId ? storage.getDrop(s.dropId) : undefined), [s?.dropId])
   const preset = useLiveQuery(async () => (s ? storage.getPreset(s.presetId) : undefined), [s?.presetId])
-  const unit = useLiveQuery(storage.getSettings)?.unit ?? 'kg'
+  const { game, settings } = useGame()
+  const unit = settings?.unit ?? 'kg'
   const photo = useLiveQuery(() => storage.getPhoto(id), [id])
   const [busy, setBusy] = useState(false)
 
@@ -44,10 +47,12 @@ export function Done() {
   )
   const byId = useMemo(() => new Map(exercises?.map((e) => [e.id, e])), [exercises])
   const progress = useMemo(() => (s && sessions ? workoutProgress(s, sessions) : []), [s, sessions])
-  if (!s || !sessions || !exercises || !tower) return null
+  if (!s || !sessions || !exercises || !tower || (s.dropId && !game)) return null
 
   const done = performed(s)
   const out = drop && dropOutcome(drop, s)
+  const battle = drop && game ? game.battles.find((b) => b.dropId === drop.id) : undefined
+  const dropPulls = drop && game ? game.pulls.filter((p) => p.dropId === drop.id) : []
   const hasPR = progress.some((p) => p.kind === 'pr')
   const hasWeightPR = progress.some((p) => p.kind === 'pr' && p.weightGain > 0)
   const confettiCount = hasWeightPR ? 96 : hasPR ? 56 : 30
@@ -95,7 +100,25 @@ export function Done() {
         {out?.cleared && drop?.clearedAt != null && !drop.deleted && (
           <p className="mt-1 text-sm font-bold text-muted">Loot earned · {drop.rarity}</p>
         )}
+        {out?.cleared && dropPulls.length > 0 && (
+          <p className="mt-0.5 text-xs font-bold text-muted">
+            {dropPulls
+              .map((p) => `${p.card.name} (${p.isNew ? 'New!' : p.bonusLevel ? '+1 level' : '+1 star'})`)
+              .join(' · ')}
+          </p>
+        )}
         {out && !out.cleared && <p className="mt-3 text-sm font-bold text-muted">{outcomeLine(out)}</p>}
+
+        {out?.cleared && battle && (
+          <div className="mt-4 w-full">
+            <BattlePlayback battle={battle} />
+          </div>
+        )}
+        {out?.cleared && !battle && dropPulls.length > 1 && (
+          <p className="row mt-4 w-full px-3.5 py-2.5 text-xs font-bold text-muted">
+            Victory lap · bonus pull claimed
+          </p>
+        )}
 
         <div className="stagger mt-5 grid w-full grid-cols-3 gap-2">
           {[

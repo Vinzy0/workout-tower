@@ -192,3 +192,4 @@ Chosen by Vince for this app (his own prototype plus a Duolingo reference). Thes
   portraits and enemies may use any palette, including lavender, without carrying the pastel meanings.
 - **The crate reveal may run past 300 ms** (about 2.5 s total) because it is a reward moment, not
   feedback. It must be skippable with one tap and must honour reduced motion.
+- **Battle playback** on the Done screen: up to 8 turns at normal speed, then the result, skippable.

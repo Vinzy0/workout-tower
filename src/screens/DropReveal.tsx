@@ -9,8 +9,11 @@ import { COMBO_LABEL, MUSCLE_LABEL } from '../core/muscles'
 import type { Drop, Rarity } from '../core/types'
 import { startDropSession } from '../data'
 import { CRATE_BODY, CRATE_GLOW, CRATE_GOLD, CRATE_LID, CRATE_LIGHT } from '../game/art/crate'
+import { Card } from '../game/Card'
 import { Sprite } from '../game/Sprite'
 import { RARITY_COLOR } from '../game/spritePixels'
+import { previewPull } from '../game/team'
+import { useGame } from '../game/useGame'
 import { haptics } from '../platform/haptics'
 import { sound } from '../platform/sound'
 import { storage } from '../platform/storage'
@@ -32,13 +35,15 @@ export function DropReveal() {
   const drop = useLiveQuery(async () => (await storage.getDrop(id)) ?? null, [id])
   const sessions = useLiveQuery(storage.listSessions)
   const exercises = useLiveQuery(storage.listExercises)
-  const unit = useLiveQuery(storage.getSettings)?.unit ?? 'kg'
+  const { game, settings } = useGame()
+  const unit = settings?.unit ?? 'kg'
   const byId = useMemo(() => new Map(exercises?.map((e) => [e.id, e])), [exercises])
+  const pull = useMemo(() => (drop && game ? previewPull(drop, game) : undefined), [drop, game])
   const reduce = useReducedMotion()
   const [step, setPhase] = useState<Phase>(fresh ? 'idle' : 'end')
   const phase = reduce && step !== 'idle' ? 'end' : step
   const [busy, setBusy] = useState(false)
-  const ready = Boolean(drop && sessions && exercises)
+  const ready = Boolean(drop && sessions && exercises && game)
 
   useEffect(() => {
     if (drop === null || (drop && !isOpen(drop))) nav('/', { replace: true })
@@ -51,17 +56,24 @@ export function DropReveal() {
     return () => clearTimeout(t)
   }, [ready, reduce, phase])
 
-  // Cards fly out one at a time, a tick each, then the end state.
+  // Cards fly out one at a time, a tick each, then combo banner and pull card, then the end state.
   const n = drop?.exerciseIds.length ?? 0
   const comboDelay = n ? (n - 1) * CARD_GAP + CARD_DURATION : 0
+  const pullDelay = comboDelay + (drop?.combo ? 0.28 : 0.12)
+  const hasPull = Boolean(pull)
   useEffect(() => {
     if (phase !== 'cards') return
     const ts = Array.from({ length: n }, (_, i) => setTimeout(sound.tick, 150 + i * CARD_GAP * 1000))
-    ts.push(setTimeout(() => setPhase('end'), (n * CARD_GAP + 0.4) * 1000))
+    if (hasPull) {
+      ts.push(setTimeout(sound.done, pullDelay * 1000))
+      ts.push(setTimeout(() => setPhase('end'), (pullDelay + 0.45) * 1000))
+    } else {
+      ts.push(setTimeout(() => setPhase('end'), (n * CARD_GAP + 0.4) * 1000))
+    }
     return () => ts.forEach(clearTimeout)
-  }, [phase, n])
+  }, [phase, n, hasPull, pullDelay])
 
-  if (!drop || !sessions || !exercises) return null
+  if (!drop || !sessions || !exercises || !game) return null
 
   const tapCrate = () => {
     if (reduce) {
@@ -140,7 +152,7 @@ export function DropReveal() {
           )}
         </div>
       ) : (
-        <div key={phase} className="min-h-0 flex-1 space-y-2 overflow-y-auto pt-4" style={{ perspective: 800 }}>
+        <div key={phase} className="min-h-0 flex-1 space-y-2 overflow-y-auto pt-4 pb-2" style={{ perspective: 800 }}>
           {drop.exerciseIds.map((exId, i) => (
             <motion.div
               key={exId}
@@ -153,19 +165,34 @@ export function DropReveal() {
               <ExerciseCard id={exId} ex={byId.get(exId)} sessions={sessions} unit={unit} sets={drop.sets} />
             </motion.div>
           ))}
+          {drop.combo && (
+            <motion.p
+              initial={phase === 'cards' ? { opacity: 0, y: -10 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: phase === 'cards' ? comboDelay : 0, duration: 0.25 }}
+              className="row px-3 py-2 text-center font-extrabold"
+            >
+              {COMBO_LABEL[drop.combo]}
+            </motion.p>
+          )}
+          {pull && (
+            <motion.div
+              initial={phase === 'cards' ? { opacity: 0, y: 40, scale: 0.85, rotateY: 180 } : reduce ? { opacity: 0 } : false}
+              animate={{ opacity: 1, y: 0, scale: 1, rotateY: 0 }}
+              transition={phase === 'cards' ? { delay: pullDelay, duration: CARD_DURATION, ease: [0.2, 0.8, 0.2, 1] } : { duration: 0.2 }}
+              className="row flex items-center gap-3.5 p-3"
+            >
+              <div className="w-[140px] shrink-0">
+                <Card card={pull.card} />
+              </div>
+              <div className="min-w-0 flex-1 text-left">
+                <span className={`chip ${pull.isNew ? 'bg-attention' : 'bg-healthy'}`}>{pull.label}</span>
+                <h2 className="mt-1.5 text-lg leading-tight">{pull.card.name}</h2>
+                <p className="mt-1 text-xs font-bold text-muted">Clear this drop to claim it</p>
+              </div>
+            </motion.div>
+          )}
         </div>
-      )}
-
-      {!crate && drop.combo && (
-        <motion.p
-          key={`combo-${phase}`}
-          initial={phase === 'cards' ? { opacity: 0, y: -10 } : false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: phase === 'cards' ? comboDelay : 0, duration: 0.25 }}
-          className="row mt-2 shrink-0 px-3 py-2 text-center font-extrabold"
-        >
-          {COMBO_LABEL[drop.combo]}
-        </motion.p>
       )}
 
       {phase === 'cards' && (
