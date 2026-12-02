@@ -16,6 +16,7 @@ export function BattlePlayback({
   enemyLevel,
   winText,
   lossText,
+  secondaryTrainingAction,
   onTrained,
 }: {
   battle: CampaignBattle
@@ -23,6 +24,7 @@ export function BattlePlayback({
   enemyLevel?: number
   winText?: string
   lossText?: string
+  secondaryTrainingAction?: boolean
   onTrained?: () => void
 }) {
   const [run, setRun] = useState(0)
@@ -34,6 +36,7 @@ export function BattlePlayback({
       enemyLevel={enemyLevel}
       winText={winText}
       lossText={lossText}
+      secondaryTrainingAction={secondaryTrainingAction}
       onReplay={() => setRun((n) => n + 1)}
       onTrained={onTrained}
     />
@@ -46,6 +49,7 @@ function BattleArena({
   enemyLevel: enemyLevelOverride,
   winText,
   lossText,
+  secondaryTrainingAction,
   onReplay,
   onTrained,
 }: {
@@ -54,6 +58,7 @@ function BattleArena({
   enemyLevel?: number
   winText?: string
   lossText?: string
+  secondaryTrainingAction?: boolean
   onReplay: () => void
   onTrained?: () => void
 }) {
@@ -330,7 +335,9 @@ function BattleArena({
                         e.stopPropagation()
                         trainNow()
                       }}
-                      className="chunky mt-2.5 inline-flex min-h-11 items-center justify-center rounded-xl bg-attention px-5 text-sm font-black text-on-pastel [--lip:#d9be55]"
+                      className={secondaryTrainingAction
+                        ? 'press inline-flex min-h-11 items-center px-3 text-sm font-bold underline underline-offset-3 disabled:opacity-50'
+                        : 'chunky mt-2.5 inline-flex min-h-11 items-center justify-center rounded-xl bg-attention px-5 text-sm font-black text-on-pastel [--lip:#d9be55]'}
                     >
                       Train it now
                     </button>

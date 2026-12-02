@@ -41,20 +41,12 @@ export function DropReveal() {
   const pull = useMemo(() => (drop && game ? previewPull(drop, game) : undefined), [drop, game])
   const reduce = useReducedMotion()
   const [step, setPhase] = useState<Phase>(fresh ? 'idle' : 'end')
-  const phase = reduce && step !== 'idle' ? 'end' : step
+  const phase = reduce ? 'end' : step
   const [busy, setBusy] = useState(false)
-  const ready = Boolean(drop && sessions && exercises && game)
 
   useEffect(() => {
     if (drop === null || (drop && !isOpen(drop))) nav('/', { replace: true })
   }, [drop, nav])
-
-  // Reduced motion: no shake, crack or flight. The crate fades straight to the cards.
-  useEffect(() => {
-    if (!ready || !reduce || phase !== 'idle') return
-    const t = setTimeout(() => setPhase('end'), 700)
-    return () => clearTimeout(t)
-  }, [ready, reduce, phase])
 
   // Cards fly out one at a time, a tick each, then combo banner and pull card, then the end state.
   const n = drop?.exerciseIds.length ?? 0
@@ -76,9 +68,7 @@ export function DropReveal() {
   if (!drop || !sessions || !exercises || !game) return null
 
   const tapCrate = () => {
-    if (reduce) {
-      setPhase('end')
-    } else if (phase === 'idle') {
+    if (phase === 'idle') {
       haptics.tick()
       sound.rise()
       setPhase('cracked')
@@ -96,7 +86,7 @@ export function DropReveal() {
   }
 
   const crate = phase === 'idle' || phase === 'cracked'
-  const shaking = !reduce && phase === 'idle'
+  const shaking = phase === 'idle'
   const shakes = SHAKE_COUNT[drop.rarity]
   const color = RARITY_COLOR[drop.rarity]
   const pulseDelay = shaking && drop.rarity === 'legendary'
@@ -124,13 +114,13 @@ export function DropReveal() {
       {crate ? (
         <div className="flex flex-1 flex-col items-center justify-center">
           <motion.div
-            initial={reduce ? { opacity: 0 } : { y: -480, opacity: 0 }}
+            initial={{ y: -480, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={reduce ? { duration: 0.3 } : { type: 'spring', duration: 0.3, bounce: 0.3 }}
-            onAnimationComplete={() => { if (!reduce) haptics.heavy() }}
+            transition={{ type: 'spring', duration: 0.3, bounce: 0.3 }}
+            onAnimationComplete={() => haptics.heavy()}
           >
             <motion.button
-              aria-label={reduce ? 'Show exercises' : phase === 'idle' ? 'Crack the crate open' : 'Burst the crate'}
+              aria-label={phase === 'idle' ? 'Crack the crate open' : 'Burst the crate'}
               onClick={(e) => {
                 e.stopPropagation()
                 tapCrate()
@@ -142,14 +132,12 @@ export function DropReveal() {
               <Crate cracked={phase === 'cracked'} golden={drop.golden} color={color} pulseDelay={pulseDelay} />
             </motion.button>
           </motion.div>
-          {!reduce && (
-            <div className="mt-8 text-center">
-              <p className="font-display text-lg font-black">{phase === 'idle' ? 'Tap the crate' : 'Tap again'}</p>
-              <button className="press min-h-11 text-xs font-semibold text-muted underline underline-offset-2" onClick={() => setPhase('end')}>
-                Skip reveal
-              </button>
-            </div>
-          )}
+          <div className="mt-8 text-center">
+            <p className="font-display text-lg font-black">{phase === 'idle' ? 'Tap the crate' : 'Tap again'}</p>
+            <button className="press min-h-11 text-xs font-semibold text-muted underline underline-offset-2" onClick={() => setPhase('end')}>
+              Skip reveal
+            </button>
+          </div>
         </div>
       ) : (
         <div key={phase} className="min-h-0 flex-1 space-y-2 overflow-y-auto pt-4 pb-2" style={{ perspective: 800 }}>

@@ -1,7 +1,7 @@
 import { ask } from '../components/ask'
 import { Check, Flag, Package, PencilSimple, Plus, ShieldCheck } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
 import { Navigate, useNavigate } from 'react-router'
 import { Avatar } from '../components/Avatar'
@@ -62,6 +62,7 @@ export function Home() {
     [sessions, goals, finished, now],
   )
   const fx = useTowerFx(tower)
+  const reduce = useReducedMotion()
 
   if (!tower || !goals || !presets || !exercises) return null
   if (goals.length === 0) return <Navigate to="/welcome" replace />
@@ -133,7 +134,7 @@ export function Home() {
         <WeekCard week={week} />
         {nudge && (
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
+            initial={reduce ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
             className="mt-2 rounded-[18px] bg-attention p-4 text-on-pastel"
@@ -160,7 +161,7 @@ export function Home() {
         </div>
       </header>
 
-      <TowerView tower={tower} fx={fx} />
+      <TowerView tower={tower} fx={reduce ? null : fx} />
 
       <div className="shrink-0 px-[18px] pt-3">
         {status.kind === 'open' || status.kind === 'waiting' ? (
@@ -437,22 +438,25 @@ function Ghost({
 }) {
   const p = (c: number) => (done ? 0 : Math.min(100, (c / week.goal) * 100))
   const to = p(week.count)
+  const reduce = useReducedMotion()
   // Start at the last-seen fill, then transition to the real value on the next frame.
   const [shown, setShown] = useState(p(fillFrom ?? week.count))
   useEffect(() => {
+    if (reduce) return
     const id = requestAnimationFrame(() => setShown(to))
     return () => cancelAnimationFrame(id)
-  }, [to])
-  const t = 'clip-path .8s cubic-bezier(.2,.8,.2,1) .2s'
+  }, [reduce, to])
+  const fill = reduce ? to : shown
+  const t = reduce ? undefined : 'clip-path .8s cubic-bezier(.2,.8,.2,1) .2s'
   return (
     <div ref={ref} className="relative mx-auto w-[88%]" style={{ height: LEVEL }}>
       <div
         className="absolute inset-0 rounded-2xl border-[2.5px] border-dashed border-faint"
-        style={{ clipPath: `inset(0% 0% ${shown}% 0%)`, transition: t }}
+        style={{ clipPath: `inset(0% 0% ${fill}% 0%)`, transition: t }}
       />
       <div
         className={`fill slab-${materialForWeek(week.count)} absolute inset-0 rounded-2xl`}
-        style={{ clipPath: `inset(${100 - shown}% 0% 0% 0%)`, transition: t, backgroundImage: 'none' }}
+        style={{ clipPath: `inset(${100 - fill}% 0% 0% 0%)`, transition: t, backgroundImage: 'none' }}
       />
       {/* One sticker-style number, readable on both the empty and the filled part. */}
       <span

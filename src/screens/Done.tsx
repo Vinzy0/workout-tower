@@ -111,7 +111,7 @@ export function Done() {
 
         {out?.cleared && battle && (
           <div className="mt-4 w-full">
-            <BattlePlayback battle={battle} />
+            <BattlePlayback battle={battle} secondaryTrainingAction />
           </div>
         )}
         {out?.cleared && !battle && dropPulls.length > 1 && (
@@ -170,7 +170,7 @@ export function Done() {
 
         <div className="mt-4 w-full">
           {photo ? (
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative">
+            <motion.div initial={reduce ? false : { scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative">
               <img src={photo} alt="Today's workout" className="max-h-[34vh] w-full rounded-3xl object-cover" />
               <button onClick={() => shoot('camera')} className="chip absolute right-3 bottom-3 bg-text px-3 py-1.5 text-sm text-bg">
                 Retake

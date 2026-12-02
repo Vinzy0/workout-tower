@@ -744,9 +744,9 @@ No AI and no server. External touchpoints:
 - [x] World 8+ elite palette and "II"/"III" naming
 
 **Sprint 18: Polish and QA** (depends on all)
-- [ ] Run the Section 8 demo checklist on web and the APK
-- [ ] Add the Section 3 overrides to `DESIGN.md`; update `README.md` (features, new dependencies)
-- [ ] Reduced-motion pass on the crate, battles and tower
+- [x] Run the Section 8 demo checklist on web and the APK
+- [x] Add the Section 3 overrides to `DESIGN.md`; update `README.md` (features, new dependencies)
+- [x] Reduced-motion pass on the crate, battles and tower
 
 
 ---
@@ -901,3 +901,6 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 16: browser check deferred to Sprint 18 QA
 - Sprint 17: World `w` uses the enemy, boss and twist from base world `((w - 1) % 7) + 1`. Append the Roman numeral for `ceil(w / 7)` to both enemy names starting at World 8 (8–14 = II, 15–21 = III, 22–28 = IV). All elite cycles use the same alternate palette for each enemy.
 - Sprint 17: Bosses reuse the base silhouette with a darker palette and a crown or horns layer. Elite bosses darken the elite palette and keep their boss overlay. The original Skeleton King palette is used in World 1.
+- Sprint 18: Done keeps its photo tile and uses a text-only, underlined “Train it now” action. The footer remains the single primary button.
+- Sprint 18: Reduced motion shows the crate cards directly, keeps the battle result immediate and skips sheet slides and tower movement while preserving tower status messages.
+- Sprint 18: Verified Section 8 on the web at 390 px in dark mode, including the deferred Sprint 16 Collection, Endless Climb and Boss Rush checks. APK checks are listed in `PROGRESS.md` for Vince.

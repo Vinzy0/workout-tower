@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -16,6 +16,7 @@ export function Sheet({ open, onClose, children, title, modal }: {
   modal?: boolean
 }) {
   const titleId = useId()
+  const reduce = useReducedMotion()
   if (modal) {
     return open && createPortal(
       <dialog
@@ -60,9 +61,9 @@ export function Sheet({ open, onClose, children, title, modal }: {
         >
           <motion.div
             className="safe-bottom flex max-h-[88dvh] flex-col rounded-t-3xl bg-[#121215] px-[18px] pt-3"
-            initial={{ y: '100%' }}
+            initial={reduce ? false : { y: '100%' }}
             animate={{ y: 0 }}
-            exit={{ y: '100%' }}
+            exit={reduce ? undefined : { y: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 380 }}
             onClick={(e) => e.stopPropagation()}
           >

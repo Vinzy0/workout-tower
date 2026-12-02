@@ -1,5 +1,5 @@
 import { CalendarCheck, ChartLineUp, Stack, Sword, type Icon } from '@phosphor-icons/react'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { haptics } from '../platform/haptics'
 
@@ -13,11 +13,12 @@ const TABS: { to: string; label: string; Icon: Icon }[] = [
 /** Layout for the four main tabs: page on top, thumb-zone tab bar at the bottom. */
 export function TabsLayout() {
   const { pathname } = useLocation()
+  const reduce = useReducedMotion()
   return (
     <div className="flex h-full flex-col">
       <motion.div
         key={pathname}
-        initial={{ opacity: 0, y: 10 }}
+        initial={reduce ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
         className="min-h-0 flex-1"
