@@ -5,3 +5,4 @@ Builders and reviewers: Claude Opus 5.5 first, then GPT-6.2 Sol, then Gemini 4 N
 | Sprint | Builder | Reviewer | Commit | Notes |
 |---|---|---|---|---|
 | 1 Library and muscles | Opus 5.5 | n/a | 3503884 | 50-item pool, gear checklist; decisions logged |
+| 2 Drop engine | Opus 5.5 | GPT-6.2 Sol | c216823, 1233bbe | Review: wildcard replay bug fixed via Drop.wild. Grind lands on Mon/Wed/Fri/Sun (PRD contradiction, needs Vince's call) |
