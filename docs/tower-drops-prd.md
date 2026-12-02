@@ -739,9 +739,9 @@ No AI and no server. External touchpoints:
 - [x] Season recap gets best pull and world reached
 
 **Sprint 17: Worlds 2 to 7, twists and elite cycle** (depends on 14)
-- [ ] Orc, Wraith, Spider, Troll, Demon, Dragon + boss overlays
-- [ ] Twist line on enemy cards (behaviour already in `battle.ts` from Sprint 13)
-- [ ] World 8+ elite palette and "II"/"III" naming
+- [x] Orc, Wraith, Spider, Troll, Demon, Dragon + boss overlays
+- [x] Twist line on enemy cards (behaviour already in `battle.ts` from Sprint 13)
+- [x] World 8+ elite palette and "II"/"III" naming
 
 **Sprint 18: Polish and QA** (depends on all)
 - [ ] Run the Section 8 demo checklist on web and the APK
@@ -899,3 +899,5 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 16: Season recap adds "Best pull" (highest rarity, then era, then stars across both drop and Boss Rush pulls in that season, or `—`) and "World reached" (derived at the season's end timestamp) as neutral rows below the six v2 stats, keeping the single sage tile.
 - Sprint 16: `/collection` groups all 36 cards into the 4 role rows (`DEFAULT_ORDER`) sorted by rarity, showing a dark sprite silhouette with `?` for unowned cards and a detail sheet with skill, era, and stars on tap for owned cards.
 - Sprint 16: browser check deferred to Sprint 18 QA
+- Sprint 17: World `w` uses the enemy, boss and twist from base world `((w - 1) % 7) + 1`. Append the Roman numeral for `ceil(w / 7)` to both enemy names starting at World 8 (8–14 = II, 15–21 = III, 22–28 = IV). All elite cycles use the same alternate palette for each enemy.
+- Sprint 17: Bosses reuse the base silhouette with a darker palette and a crown or horns layer. Elite bosses darken the elite palette and keep their boss overlay. The original Skeleton King palette is used in World 1.

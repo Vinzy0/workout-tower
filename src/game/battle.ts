@@ -5,12 +5,28 @@ type Stats = { atk: number; def: number; maxHp: number }
 export type CombatCard = Stats & { id: string; role: Role; skill: Skill; power: number }
 export type Enemy = Stats & { name: string; boss: boolean; twist: Twist }
 
+const ROMAN_DIGITS = [
+  [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
+  [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'],
+] as const
+
+function romanNumeral(value: number): string {
+  let numeral = ''
+  for (const [amount, digit] of ROMAN_DIGITS) {
+    numeral += digit.repeat(Math.floor(value / amount))
+    value %= amount
+  }
+  return numeral
+}
+
 export function enemyFor(world: number, stage: number): Enemy {
   const globalStage = (world - 1) * BOSS_STAGE + stage
   const template = WORLDS[(world - 1) % WORLDS.length]
   const boss = stage === BOSS_STAGE
+  const cycle = Math.ceil(world / WORLDS.length)
+  const name = boss ? template.boss : template.enemy
   return {
-    name: boss ? template.boss : template.enemy, boss, twist: template.twist,
+    name: cycle > 1 ? `${name} ${romanNumeral(cycle)}` : name, boss, twist: template.twist,
     maxHp: ENEMY_STATS.baseHp + ENEMY_STATS.hpPerStage * globalStage,
     atk: ENEMY_STATS.baseAtk + ENEMY_STATS.atkPerStage * globalStage,
     def: ENEMY_STATS.defPerStage * globalStage,

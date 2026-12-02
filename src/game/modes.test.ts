@@ -34,7 +34,7 @@ function dropsThroughWorld1Boss(count = 12): Drop[] {
 
 describe('endlessClimb', () => {
   it('maps floor f to global stage g = f and twist of world ((f - 1) // 10) % 7 + 1', () => {
-    const cases: [floor: number, twistWorld: number, boss: boolean][] = [
+    const cases: [floor: number, twistWorld: number, boss: boolean, suffix?: string][] = [
       [1, 1, false],
       [10, 1, true],
       [11, 2, false],
@@ -45,16 +45,18 @@ describe('endlessClimb', () => {
       [51, 6, false],
       [61, 7, false],
       [70, 7, true],
-      [71, 1, false],
-      [81, 2, false],
+      [71, 1, false, ' II'],
+      [80, 1, true, ' II'],
+      [81, 2, false, ' II'],
+      [141, 1, false, ' III'],
     ]
-    for (const [floor, twistWorld, boss] of cases) {
+    for (const [floor, twistWorld, boss, suffix = ''] of cases) {
       const info = endlessFloorEnemy(floor)
       const expectedWorld = WORLDS[twistWorld - 1]
       expect(info.twistWorld).toBe(twistWorld)
       expect(info.baseEnemy.twist).toBe(expectedWorld.twist)
       expect(info.baseEnemy.boss).toBe(boss)
-      expect(info.baseEnemy.name).toBe(boss ? expectedWorld.boss : expectedWorld.enemy)
+      expect(info.baseEnemy.name).toBe((boss ? expectedWorld.boss : expectedWorld.enemy) + suffix)
       expect(info.baseEnemy.maxHp).toBe(ENEMY_STATS.baseHp + ENEMY_STATS.hpPerStage * floor)
       expect(info.baseEnemy.atk).toBe(ENEMY_STATS.baseAtk + ENEMY_STATS.atkPerStage * floor)
       expect(info.baseEnemy.def).toBe(ENEMY_STATS.defPerStage * floor)
