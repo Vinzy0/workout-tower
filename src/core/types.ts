@@ -98,6 +98,7 @@ export type Settings = {
   gear?: Gear[] // owned gear; missing = GEAR (all owned)
   dropSeed?: string // 16 hex chars, created on first launch (storage.ensureDropSeed), synced
   notifyAt?: string // local HH:MM, defaults to 07:30
+  widgetRegistered?: boolean // records the first successful Android widget registration
   chillNudgeHiddenUntil?: number // "Ready for Steady?" tile stays hidden until then (ms)
   updatedAt: number
 }

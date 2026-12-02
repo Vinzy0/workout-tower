@@ -40,6 +40,12 @@ const db = new Db()
 const now = () => Date.now()
 const alive = <T extends { deleted?: boolean }>(xs: T[]) => xs.filter((x) => !x.deleted)
 
+// Settings forms and imports can hold snapshots from before the first registration.
+async function saveSettings(s: Settings) {
+  const registered = (await db.settings.get('settings'))?.widgetRegistered
+  return db.settings.put(registered ? { ...s, widgetRegistered: true } : s)
+}
+
 export const newId = () => crypto.randomUUID()
 
 export const storage = {
@@ -127,7 +133,13 @@ export const storage = {
   // Settings
   getSettings: async (): Promise<Settings> =>
     (await db.settings.get('settings')) ?? { id: 'settings', unit: 'kg', updatedAt: 0 },
-  putSettings: (s: Settings) => db.settings.put({ ...s, updatedAt: now() }),
+  putSettings: (s: Settings) => db.transaction('rw', db.settings, () => saveSettings({ ...s, updatedAt: now() })),
+  markWidgetRegistered: () =>
+    db.transaction('rw', db.settings, async () => {
+      const s = await storage.getSettings()
+      // Keep the settings timestamp so widget registration cannot outrank a backup.
+      if (!s.widgetRegistered) await db.settings.put({ ...s, widgetRegistered: true })
+    }),
   /** Run on every launch. A brand-new settings record keeps updatedAt 0, so restored or synced settings still win. */
   ensureDropSeed: () =>
     db.transaction('rw', db.settings, async () => {
@@ -165,7 +177,7 @@ export const storage = {
       await db.sessions.bulkPut(merged.sessions)
       await db.goals.bulkPut(merged.goals)
       await db.drops.bulkPut(merged.drops ?? [])
-      if (merged.settings) await db.settings.put(merged.settings)
+      if (merged.settings) await saveSettings(merged.settings)
     })
   },
 }

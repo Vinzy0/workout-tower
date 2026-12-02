@@ -253,8 +253,8 @@ The crate is pixel art drawn with the v3 sprite renderer if available, otherwise
 { "height": 6, "schedule": [{ "day": "2026-12-03", "cleared": false }, { "day": "2026-12-05", "cleared": false }], "updatedAt": 1764633600000 }
 ```
 
-- Widget logic (Kotlin, runs in `onUpdate`, `updatePeriodMillis` = 1800000): today in `schedule` and not cleared = "Drop waiting" / "Expires at midnight". Cleared today = "Drop cleared" / "{height} week streak". Otherwise = "Next drop: {weekday}" / "{height} week streak". Tap = launch `MainActivity`.
-- On first app start after install with the widget code, call `setRegisteredWidgets({ widgets: ['com.vinzy0.tower.DropWidget'] })`. Profile gets "Add widget" which calls `requestWidget()`.
+- Widget logic (Java, runs in `onUpdate`, `updatePeriodMillis` = 1800000): today in `schedule` and not cleared = "Drop waiting" / "Expires at midnight". Cleared today = "Drop cleared" / "{height} week streak". Otherwise = "Next drop: {weekday}" / "{height} week streak". Tap = launch `MainActivity`.
+- On every app start, call `setRegisteredWidgets({ widgets: ['com.vinzy0.tower.DropWidget'] })` once per process before requesting or reloading widgets. Record the first successful registration in `settings.widgetRegistered`. Profile gets "Add widget" which calls `requestWidget()`.
 
 ### 2.10 Seasons and exercise rotation (v2)
 
@@ -597,7 +597,7 @@ Dexie: `this.version(3).stores({ drops: 'id, day, clearedAt' })`. Storage API ad
 No AI and no server. External touchpoints:
 
 - **Local notifications** (Android): `checkPermissions`, `requestPermissions`, `schedule({ notifications: [{ id, title, body, schedule: { at }, extra }] })`, `cancel`, listener `localNotificationActionPerformed` (navigate to `/`).
-- **Widget bridge** (Android): `setItem({ key: 'state', group: 'TowerWidget', value: JSON.stringify(state) })` then `reloadAllTimelines()`. Kotlin reads `context.getSharedPreferences("TowerWidget", MODE_PRIVATE).getString("state", null)`. Confirm the group-to-SharedPreferences-name mapping against the plugin's Android source before writing the Kotlin; if it differs, read the name the plugin actually uses.
+- **Widget bridge** (Android): `setItem({ key: 'state', group: 'TowerWidget', value: JSON.stringify(state) })` then `reloadAllTimelines()`. Java reads `context.getSharedPreferences("TowerWidget", Context.MODE_PRIVATE).getString("state", null)`. The plugin uses the group directly as the SharedPreferences name.
 - **MuscleWiki**: outbound links only.
 
 ---
@@ -687,9 +687,9 @@ No AI and no server. External touchpoints:
 - [x] Tap listener navigates to Home
 
 **Sprint 8: Android widget** (depends on 7)
-- [ ] Install `capacitor-widget-bridge`, `platform/widget.ts` (native + web no-op)
-- [ ] Kotlin `DropWidget`, layout, provider XML, manifest receiver
-- [ ] Write `state` on every drop/tower change; register widget; "Add widget" in Profile
+- [x] Install `capacitor-widget-bridge`, `platform/widget.ts` (native + web no-op)
+- [x] Java `DropWidget`, layout, provider XML, manifest receiver
+- [x] Write `state` on every drop/tower change; register widget; "Add widget" in Profile
 - [ ] Confirm the APK builds in CI
 
 ### v2: Loot
@@ -859,3 +859,5 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Sprint 6: `finishSession` runs inside an atomic `storage.putFinishedSession` transaction so the finished session and `drop.prs` save together and double-taps cannot finish twice; Done derives per-exercise progress with `workoutProgress(s, sessions)` so page reloads keep PR chips and muted lines for both drops and presets.
 - Sprint 6: Done reuses `Confetti` scaled by outcome (baseline 30 pieces with no PR, 56 for a rep PR, 96 larger pieces for a weight PR) and skips confetti and intro spring motion when `prefers-reduced-motion` is active.
 - Sprint 7: The 14-day window starts today in local time and counts today's reminder only before `notifyAt`. The automatic prompt is tracked per device and runs after the first local clear with notifications installed, unless Profile already requested it. Reminders can fire during idle with inexact alarms. Partial drops stay eligible under the cleared-only filter, and notification taps use the normal Home state.
+- Sprint 8 (orchestrator): Call `setRegisteredWidgets({ widgets: ['com.vinzy0.tower.DropWidget'] })` on every app start, once per process, before `reloadAllTimelines()` or `requestWidget()` because the plugin keeps providers in memory. `settings.widgetRegistered` records the first successful registration only.
+- Sprint 8 (orchestrator): Implement the widget in `android/app/src/main/java/com/vinzy0/tower/DropWidget.java` because the Android app uses Java. The widget follows the behavior in 2.9.

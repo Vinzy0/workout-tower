@@ -14,6 +14,7 @@ import { notifications } from '../platform/notifications'
 import { share } from '../platform/share'
 import { sound } from '../platform/sound'
 import { storage } from '../platform/storage'
+import { widget } from '../platform/widget'
 import { DriveSection } from './DriveSection'
 
 /** All settings, shown inline on the Profile page (one tap from the Tower). */
@@ -32,6 +33,7 @@ export function SettingsSections() {
       </Section>
 
       {notifications.available && <NotificationSettings settings={settings} />}
+      {widget.available && <WidgetSettings />}
 
       <Section title="Gear" hint="Drops only pick moves you have the gear for.">
         <div className="space-y-1">
@@ -154,6 +156,33 @@ function NotificationSettings({ settings }: { settings: Settings }) {
         </div>
       )}
     </Section>
+  )
+}
+
+function WidgetSettings() {
+  const [adding, setAdding] = useState(false)
+  const [showHint, setShowHint] = useState(false)
+
+  const add = async () => {
+    setAdding(true)
+    setShowHint(false)
+    const requested = await widget.requestWidget()
+    setShowHint(!requested)
+    setAdding(false)
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        disabled={adding}
+        onClick={add}
+        className="row press min-h-12 w-full px-4 text-left font-extrabold focus-visible:outline-2 focus-visible:outline-text disabled:opacity-50"
+      >
+        {adding ? 'Adding…' : 'Add widget'}
+      </button>
+      {showHint && <p role="status" className="mt-2 text-xs font-semibold text-muted">You can also add the Tower widget from your home screen.</p>}
+    </div>
   )
 }
 
