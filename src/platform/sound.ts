@@ -37,6 +37,7 @@ export const sound = {
   },
   fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i === 3 ? 0.4 : 0.16, 'triangle', 0.12, undefined, i * 0.1)),
   crack: () => tone(320, 0.22, 'sawtooth', 0.06, 70),
+  rise: () => tone(300, 0.35, 'triangle', 0.1, 900), // crate lid cracking open
   shutter: () => {
     tone(1800, 0.03, 'square', 0.06)
     tone(900, 0.05, 'square', 0.05, undefined, 0.05)

@@ -1,14 +1,19 @@
 import { Camera, Check, ImageSquare } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { autoBackup } from '../backup'
+import { BattlePlayback } from '../components/BattlePlayback'
 import { Confetti } from '../components/Confetti'
 import { toast } from '../components/toast'
+import { dropOutcome, outcomeLine } from '../core/drops'
+import { libraryExercise } from '../core/library'
+import { workoutProgress } from '../core/progression'
 import { performed } from '../core/stats'
 import { computeTower } from '../core/tower'
 import { fmtNum, toDisplay } from '../core/units'
+import { useGame } from '../game/useGame'
 import { pickPhoto, resize } from '../platform/camera'
 import { haptics } from '../platform/haptics'
 import { sound } from '../platform/sound'
@@ -18,11 +23,15 @@ import { storage } from '../platform/storage'
 export function Done() {
   const { id = '' } = useParams()
   const nav = useNavigate()
+  const reduce = useReducedMotion()
   const s = useLiveQuery(() => storage.getSession(id), [id])
   const sessions = useLiveQuery(storage.listSessions)
+  const exercises = useLiveQuery(storage.listExercises)
   const goals = useLiveQuery(storage.listGoals)
+  const drop = useLiveQuery(async () => (s?.dropId ? storage.getDrop(s.dropId) : undefined), [s?.dropId])
   const preset = useLiveQuery(async () => (s ? storage.getPreset(s.presetId) : undefined), [s?.presetId])
-  const unit = useLiveQuery(storage.getSettings)?.unit ?? 'kg'
+  const { game, settings } = useGame()
+  const unit = settings?.unit ?? 'kg'
   const photo = useLiveQuery(() => storage.getPhoto(id), [id])
   const [busy, setBusy] = useState(false)
 
@@ -36,9 +45,17 @@ export function Done() {
     () => (sessions && goals ? computeTower(sessions.filter((x) => x.finished).map((x) => x.date), goals, Date.now()) : null),
     [sessions, goals],
   )
-  if (!s || !tower) return null
+  const byId = useMemo(() => new Map(exercises?.map((e) => [e.id, e])), [exercises])
+  const progress = useMemo(() => (s && sessions ? workoutProgress(s, sessions) : []), [s, sessions])
+  if (!s || !sessions || !exercises || !tower || (s.dropId && !game)) return null
 
   const done = performed(s)
+  const out = drop && dropOutcome(drop, s)
+  const battle = drop && game ? game.battles.find((b) => b.dropId === drop.id) : undefined
+  const dropPulls = drop && game ? game.pulls.filter((p) => p.dropId === drop.id) : []
+  const hasPR = progress.some((p) => p.kind === 'pr')
+  const hasWeightPR = progress.some((p) => p.kind === 'pr' && p.weightGain > 0)
+  const confettiCount = hasWeightPR ? 96 : hasPR ? 56 : 30
   const sets = done.reduce((n, e) => n + e.sets.length, 0)
   const volume = done.reduce((v, e) => v + e.sets.reduce((a, x) => a + x.weight * x.reps, 0), 0)
   const minutes = s.startedAt ? Math.max(1, Math.round((s.date - s.startedAt) / 60000)) : null
@@ -63,21 +80,45 @@ export function Done() {
 
   return (
     <div className="safe-top safe-bottom flex h-full flex-col px-[18px]">
-      <Confetti />
+      <Confetti count={confettiCount} big={hasWeightPR} />
       <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto pt-4 text-center">
         <motion.div
-          initial={{ scale: 0, rotate: -20 }}
+          initial={reduce ? false : { scale: 0, rotate: -20 }}
           animate={{ scale: 1, rotate: 0 }}
           transition={{ type: 'spring', stiffness: 380, damping: 14, delay: 0.1 }}
-          className="grid h-20 w-20 place-items-center rounded-full bg-healthy text-on-pastel"
+          className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-healthy text-on-pastel"
           style={{ boxShadow: '0 6px 0 #8fbf88' }}
         >
           <Check size={44} weight="bold" />
         </motion.div>
         <h1 className="mt-5 text-[34px] leading-tight">Workout done!</h1>
         <p className="font-bold text-muted">
-          {preset?.name ?? 'Workout'} · {new Date(s.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+          {s.dropId ? 'Drop' : (preset?.name ?? 'Workout')} · {new Date(s.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
         </p>
+
+        {out?.cleared && <span className="chip mt-3 bg-healthy px-2.5 py-1 text-sm">{outcomeLine(out)}</span>}
+        {out?.cleared && drop?.clearedAt != null && !drop.deleted && (
+          <p className="mt-1 text-sm font-bold text-muted">Loot earned · {drop.rarity}</p>
+        )}
+        {out?.cleared && dropPulls.length > 0 && (
+          <p className="mt-0.5 text-xs font-bold text-muted">
+            {dropPulls
+              .map((p) => `${p.card.name} (${p.isNew ? 'New!' : p.bonusLevel ? '+1 level' : '+1 star'})`)
+              .join(' · ')}
+          </p>
+        )}
+        {out && !out.cleared && <p className="mt-3 text-sm font-bold text-muted">{outcomeLine(out)}</p>}
+
+        {out?.cleared && battle && (
+          <div className="mt-4 w-full">
+            <BattlePlayback battle={battle} secondaryTrainingAction />
+          </div>
+        )}
+        {out?.cleared && !battle && dropPulls.length > 1 && (
+          <p className="row mt-4 w-full px-3.5 py-2.5 text-xs font-bold text-muted">
+            Victory lap · bonus pull claimed
+          </p>
+        )}
 
         <div className="stagger mt-5 grid w-full grid-cols-3 gap-2">
           {[
@@ -104,9 +145,32 @@ export function Done() {
           </div>
         </div>
 
+        {progress.length > 0 && (
+          <div className="stagger mt-3 w-full space-y-1.5 text-left">
+            {progress.map((p) => {
+              const name = byId.get(p.exerciseId)?.name ?? libraryExercise(p.exerciseId)?.name ?? 'Exercise'
+              const gain = p.kind === 'pr' ? fmtNum(toDisplay(p.weightGain, unit)) : ''
+              return (
+                <div key={p.exerciseId} className="row flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <span className="min-w-0 truncate text-sm font-extrabold">{name}</span>
+                  {p.kind === 'pr' ? (
+                    <span className="chip tabular shrink-0 bg-healthy">
+                      {p.weightGain > 0 && gain !== '0' ? `PR +${gain} ${unit}` : 'PR'}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 text-xs font-bold text-muted">
+                      {p.kind === 'matched' ? 'Held the line' : 'Bad day, still showed up'}
+                    </span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+
         <div className="mt-4 w-full">
           {photo ? (
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative">
+            <motion.div initial={reduce ? false : { scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative">
               <img src={photo} alt="Today's workout" className="max-h-[34vh] w-full rounded-3xl object-cover" />
               <button onClick={() => shoot('camera')} className="chip absolute right-3 bottom-3 bg-text px-3 py-1.5 text-sm text-bg">
                 Retake

@@ -13,23 +13,24 @@ export function mergeById<T extends Rec>(a: T[], b: T[]): T[] {
 }
 
 export function mergeDumps(local: DataDump, remote: DataDump): DataDump {
-  const settings =
-    !local.settings || (remote.settings && remote.settings.updatedAt > local.settings.updatedAt)
-      ? remote.settings
-      : local.settings
+  const remoteWins = !local.settings || (remote.settings && remote.settings.updatedAt > local.settings.updatedAt)
+  const [winner, other] = remoteWins ? [remote.settings, local.settings] : [local.settings, remote.settings]
+  // Settings from an app version before drops carry no dropSeed: keep the other side's, so the schedule never changes.
+  const settings = winner && { ...winner, dropSeed: winner.dropSeed ?? other?.dropSeed }
   return {
     app: 'workout-tower',
-    version: 1,
+    version: 2,
     updatedAt: Math.max(local.updatedAt, remote.updatedAt),
     exercises: mergeById(local.exercises, remote.exercises),
     presets: mergeById(local.presets, remote.presets),
     sessions: mergeById(local.sessions, remote.sessions),
     goals: mergeById(local.goals, remote.goals),
+    drops: mergeById(local.drops ?? [], remote.drops ?? []),
     settings,
   }
 }
 
 export function isDump(x: unknown): x is DataDump {
   const d = x as DataDump
-  return !!d && d.app === 'workout-tower' && Array.isArray(d.sessions) && Array.isArray(d.presets)
+  return !!d && d.app === 'workout-tower' && Array.isArray(d.sessions) && Array.isArray(d.presets) && (d.drops === undefined || Array.isArray(d.drops))
 }

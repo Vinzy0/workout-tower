@@ -1,3 +1,4 @@
+import { Minus, Plus } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { fmtNum, nearestIndex } from '../core/units'
@@ -16,16 +17,20 @@ type Props = {
 
 const PX = 44 // finger travel per step
 const ROW = 92 // spacing of numbers on the zoomed view
+const FOCUS = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-text'
+const STEP_BUTTON = `grid h-11 min-w-0 flex-1 place-items-center rounded-xl transition-colors enabled:hover:bg-surface-hover enabled:active:bg-surface-hover motion-safe:enabled:active:scale-96 disabled:text-faint ${FOCUS}`
 
 type Drag = { i0: number; y0: number; pos: number; open: boolean; last: number; samples: { t: number; p: number }[]; timer: number }
 type Zoom = { pos: number; phase: 'open' | 'settle' | 'closing' }
 
 /**
  * Hold a number: it zooms to full screen. Drag up/down to change it, let go to set it.
- * A flick keeps it spinning a little. Mouse wheel and arrow keys work on a laptop.
+ * Tap the step buttons, or use the mouse wheel or arrow keys on the number.
  */
 export function ValueCard({ values, value, onChange, format, caption, title, raised = false }: Props) {
   const idx = nearestIndex(values, value)
+  const label = `${title}: ${caption}`
+  const display = format(values[idx])
   const [zoom, setZoom] = useState<Zoom | null>(null)
   const [pressed, setPressed] = useState(false)
   const drag = useRef<Drag | null>(null)
@@ -38,6 +43,7 @@ export function ValueCard({ values, value, onChange, format, caption, title, rai
   useEffect(
     () => () => {
       cancelAnimationFrame(raf.current)
+      clearTimeout(drag.current?.timer)
       timers.current.forEach(clearTimeout)
     },
     [],
@@ -99,10 +105,19 @@ export function ValueCard({ values, value, onChange, format, caption, title, rai
     raf.current = requestAnimationFrame(tick)
   }
 
-  const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+  const stopDrag = () => {
     cancelAnimationFrame(raf.current)
+    clearTimeout(drag.current?.timer)
     timers.current.forEach(clearTimeout)
     timers.current = []
+    drag.current = null
+    setZoom(null)
+    setPressed(false)
+  }
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0) return
+    stopDrag()
     try {
       e.currentTarget.setPointerCapture(e.pointerId) // keep getting moves when the finger leaves the card
     } catch {
@@ -113,9 +128,9 @@ export function ValueCard({ values, value, onChange, format, caption, title, rai
     setPressed(true)
   }
 
-  const onPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
-    if (!d) return
+    if (!e.isPrimary || (e.buttons & 1) === 0 || !d) return
     const dy = d.y0 - e.clientY
     if (!d.open) {
       if (Math.abs(dy) < 6) return
@@ -133,7 +148,8 @@ export function ValueCard({ values, value, onChange, format, caption, title, rai
     apply(p)
   }
 
-  const onPointerUp = () => {
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0) return
     setPressed(false)
     const d = drag.current
     if (!d) return
@@ -151,8 +167,9 @@ export function ValueCard({ values, value, onChange, format, caption, title, rai
     else settle()
   }
 
-  const step = (dir: number) => {
-    const i = Math.min(values.length - 1, Math.max(0, idx + dir))
+  const changeIndex = (index: number) => {
+    const i = Math.min(values.length - 1, Math.max(0, index))
+    stopDrag()
     if (i !== idx) {
       haptics.tick()
       onChange(values[i])
@@ -161,40 +178,57 @@ export function ValueCard({ values, value, onChange, format, caption, title, rai
   const onWheel = (e: WheelEvent) => {
     wheelAcc.current += e.deltaY
     if (Math.abs(wheelAcc.current) < 30) return
-    step(wheelAcc.current < 0 ? 1 : -1)
+    changeIndex(idx + (wheelAcc.current < 0 ? 1 : -1))
     wheelAcc.current = 0
   }
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowUp') step(1)
-    else if (e.key === 'ArrowDown') step(-1)
+    if (e.key === 'ArrowUp') changeIndex(idx + 1)
+    else if (e.key === 'ArrowDown') changeIndex(idx - 1)
+    else if (e.key === 'Home') changeIndex(0)
+    else if (e.key === 'End') changeIndex(values.length - 1)
     else return
     e.preventDefault()
   }
 
-  const prev = values[idx - 1]
-  const next = values[idx + 1]
   return (
     <>
-      <button
-        type="button"
-        aria-label={`${title}: ${format(values[idx])}. Hold and drag to change.`}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onWheel={onWheel}
-        onKeyDown={onKeyDown}
-        onContextMenu={(e) => e.preventDefault()}
-        className={`no-select flex h-[108px] w-full touch-none flex-col items-center justify-center rounded-[18px] transition-[transform,background] duration-150 ${
-          pressed ? 'scale-[.96] bg-surface-hover' : raised ? 'bg-[#26262b]' : 'bg-surface'
-        }`}
-        style={{ boxShadow: 'inset 0 -3px 0 rgba(255,255,255,.05)', cursor: 'ns-resize' }}
+      <div
+        className={`rounded-[18px] ${raised ? 'bg-[#26262b]' : 'bg-surface'}`}
+        style={{ boxShadow: 'inset 0 -3px 0 rgba(255,255,255,.05)' }}
       >
-        <span className="text-[10px] font-black tracking-wide text-muted">{caption}</span>
-        <span className="tabular h-[18px] text-sm font-bold text-faint">{prev === undefined ? '' : format(prev)}</span>
-        <span className="tabular font-display text-[30px] leading-none font-black">{format(values[idx])}</span>
-        <span className="tabular h-[18px] text-sm font-bold text-faint">{next === undefined ? '' : format(next)}</span>
-      </button>
+        <div
+          role="spinbutton"
+          tabIndex={0}
+          aria-label={label}
+          aria-valuemin={values[0]}
+          aria-valuemax={values.at(-1)}
+          aria-valuenow={values[idx]}
+          aria-valuetext={display === 'BW' ? 'Bodyweight' : display}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={(e) => {
+            if (e.isPrimary) stopDrag()
+          }}
+          onWheel={onWheel}
+          onKeyDown={onKeyDown}
+          onContextMenu={(e) => e.preventDefault()}
+          className={`no-select flex h-17 w-full cursor-ns-resize touch-none flex-col items-center justify-center rounded-[18px] transition-colors ${FOCUS} ${
+            pressed ? 'bg-surface-hover motion-safe:scale-96' : ''
+          }`}
+        >
+          <span aria-hidden="true" className="text-[10px] font-black tracking-wide text-muted">{caption}</span>
+          <span aria-hidden="true" className="tabular font-display text-[30px] leading-none font-black">{display}</span>
+        </div>
+        <div className="flex">
+          <button type="button" tabIndex={-1} aria-label={`Decrease ${label}`} disabled={idx === 0} onClick={() => changeIndex(idx - 1)} className={STEP_BUTTON}>
+            <Minus aria-hidden="true" size={20} weight="bold" />
+          </button>
+          <button type="button" tabIndex={-1} aria-label={`Increase ${label}`} disabled={idx === values.length - 1} onClick={() => changeIndex(idx + 1)} className={STEP_BUTTON}>
+            <Plus aria-hidden="true" size={20} weight="bold" />
+          </button>
+        </div>
+      </div>
       {zoom &&
         drag.current &&
         createPortal(<ZoomView zoom={zoom} i0={drag.current.i0} values={values} format={format} title={title} caption={caption} />, document.body)}

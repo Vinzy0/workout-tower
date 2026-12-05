@@ -1,26 +1,69 @@
+import { CaretRight, Check } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { backupNow, restoreFromText, type BackupState } from '../backup'
 import { ask } from '../components/ask'
 import { toast } from '../components/toast'
 import { Segmented } from '../components/ui'
-import { goalAt } from '../core/tower'
+import { rotationFor, SEASON_WEEKS } from '../core/drops'
+import { GEAR_LABEL, goalOf, MODE_LABEL, MODE_NOTE, modeOf, MUSCLE_LABEL } from '../core/muscles'
+import { notificationTime } from '../core/notifications'
+import { goalAt, nextMonday } from '../core/tower'
+import { GEAR, MODES, MUSCLES, type Settings } from '../core/types'
 import { auth } from '../platform/auth'
+import { notifications } from '../platform/notifications'
 import { share } from '../platform/share'
 import { sound } from '../platform/sound'
 import { storage } from '../platform/storage'
+import { widget } from '../platform/widget'
 import { DriveSection } from './DriveSection'
+import { ProgressPhotos } from './ProgressPhotos'
+import { useCurrentSeason } from './useCurrentSeason'
 
 /** All settings, shown inline on the Profile page (one tap from the Tower). */
 export function SettingsSections() {
   const goals = useLiveQuery(storage.listGoals)
   const settings = useLiveQuery(storage.getSettings)
   if (!goals || !settings) return null
+  const now = Date.now()
+  const cur = goalAt(goals, now)
+  const next = goalAt(goals, nextMonday(now))
 
   return (
     <div className="space-y-6">
-      <Section title="Workouts per week" hint="Changing it only affects this week onward.">
-        <Segmented options={[1, 2, 3, 4, 5, 6, 7] as const} value={goalAt(goals, Date.now()) as 1} onChange={(g) => storage.setGoal(g)} />
+      <ProgressPhotos />
+      <SeasonSection settings={settings} />
+      <Section title="Mode" hint={`${MODE_NOTE[modeOf(next)]}.${next !== cur ? ' Starts Monday.' : ''}`}>
+        <Segmented options={MODES} value={modeOf(next)} format={(m) => MODE_LABEL[m]} onChange={(m) => goalOf(m) !== next && storage.setGoal(goalOf(m))} />
+      </Section>
+
+      {notifications.available && <NotificationSettings settings={settings} />}
+      {widget.available && <WidgetSettings />}
+
+      <Section title="Gear" hint="Drops only pick moves you have the gear for.">
+        <div className="space-y-1">
+          {GEAR.map((g) => {
+            const owned = settings.gear ?? GEAR
+            const on = owned.includes(g)
+            return (
+              <button
+                key={g}
+                role="checkbox"
+                aria-checked={on}
+                onClick={() => storage.putSettings({ ...settings, gear: GEAR.filter((x) => (x === g ? !on : owned.includes(x))) })}
+                className="row press flex h-12 w-full items-center gap-3 px-4 text-left font-extrabold"
+              >
+                <span className="flex-1">{GEAR_LABEL[g]}</span>
+                <span
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full transition-all duration-200 ${on ? 'bg-healthy text-on-pastel' : 'bg-surface-hover'}`}
+                >
+                  {on && <Check size={16} weight="bold" />}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </Section>
 
       <Section title="Unit">
@@ -55,6 +98,123 @@ export function SettingsSections() {
           Delete all data…
         </button>
       </Section>
+    </div>
+  )
+}
+
+function SeasonSection({ settings }: { settings: Settings }) {
+  const season = useCurrentSeason(useLiveQuery(storage.listDrops))
+  const { dropSeed, gear } = settings
+  if (!season || !dropSeed) return null
+  const { index, week } = season
+  const rotation = MUSCLES.map((muscle) => ({ muscle, exercises: rotationFor(muscle, dropSeed, index, gear) }))
+  return (
+    <Section title={`Season ${index + 1}: week ${week} of ${SEASON_WEEKS}`} hint="Exercises in this season’s drops">
+      <div className="space-y-2">
+        {index > 0 && (
+          <Link to={`/season-recap/${index - 1}`} state={{ fromApp: true }} className="row press flex min-h-12 items-center justify-between gap-2 px-4 font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:active:transform-none">
+            Season {index} recap <CaretRight size={18} aria-hidden="true" />
+          </Link>
+        )}
+        <dl className="space-y-1">
+          {rotation.filter(({ exercises }) => exercises.length).map(({ muscle, exercises }) => (
+            <div key={muscle} className="rounded-xl bg-surface px-4 py-2.5">
+              <dt className="text-xs font-bold text-muted">{MUSCLE_LABEL[muscle]}</dt>
+              <dd className="text-sm font-extrabold">{exercises.map((exercise) => exercise.name).join(' · ')}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Section>
+  )
+}
+
+function NotificationSettings({ settings }: { settings: Settings }) {
+  const [granted, setGranted] = useState<boolean>()
+  const [requesting, setRequesting] = useState(false)
+  const [showSettingsHint, setShowSettingsHint] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible') return
+      const allowed = await notifications.isGranted()
+      if (active) setGranted(allowed)
+    }
+    void refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+
+  const enable = async () => {
+    setRequesting(true)
+    const allowed = await notifications.requestPermission()
+    setGranted(allowed)
+    setShowSettingsHint(!allowed)
+    setRequesting(false)
+    if (allowed) toast('Notifications are on')
+  }
+
+  return (
+    <Section title="Notifications">
+      <label className="row flex min-h-14 items-center justify-between gap-2 px-4 font-extrabold">
+        Notification time
+        <input
+          type="time"
+          name="notifyAt"
+          autoComplete="off"
+          value={notificationTime(settings.notifyAt)}
+          onChange={(e) => {
+            const notifyAt = e.currentTarget.value
+            if (notifyAt) void storage.putSettings({ ...settings, notifyAt })
+          }}
+          className="tabular min-h-11 rounded-xl bg-surface-hover px-2 focus-visible:outline-2 focus-visible:outline-text"
+        />
+      </label>
+      {granted === false && (
+        <div className="row mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5">
+          <p className="text-sm font-bold text-muted">Notifications are off</p>
+          <button
+            type="button"
+            onClick={enable}
+            disabled={requesting}
+            className="press min-h-11 rounded-xl px-2 text-sm font-extrabold underline underline-offset-3 hover:bg-surface-hover disabled:opacity-50"
+          >
+            {requesting ? 'Requesting…' : 'Enable notifications'}
+          </button>
+          {showSettingsHint && <p role="status" className="w-full pb-2 text-xs text-muted">You can also enable them in Android settings.</p>}
+        </div>
+      )}
+    </Section>
+  )
+}
+
+function WidgetSettings() {
+  const [adding, setAdding] = useState(false)
+  const [showHint, setShowHint] = useState(false)
+
+  const add = async () => {
+    setAdding(true)
+    setShowHint(false)
+    const requested = await widget.requestWidget()
+    setShowHint(!requested)
+    setAdding(false)
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        disabled={adding}
+        onClick={add}
+        className="row press min-h-12 w-full px-4 text-left font-extrabold focus-visible:outline-2 focus-visible:outline-text disabled:opacity-50"
+      >
+        {adding ? 'Adding…' : 'Add widget'}
+      </button>
+      {showHint && <p role="status" className="mt-2 text-xs font-semibold text-muted">You can also add the Tower widget from your home screen.</p>}
     </div>
   )
 }

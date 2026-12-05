@@ -25,6 +25,7 @@ export function weightValues(step: number, unit: Unit): number[] {
 }
 
 export const REPS = Array.from({ length: 201 }, (_, i) => i)
+export const repUnitOf = (exerciseId: string) => exerciseId === 'lib-plank-reps-seconds' ? 'seconds' : 'reps'
 
 export const fmtNum = (n: number) => String(Math.round(n * 100) / 100)
 
@@ -37,4 +38,10 @@ export const nearestIndex = (values: number[], v: number) => {
   let best = 0
   for (let i = 1; i < values.length; i++) if (Math.abs(values[i] - v) < Math.abs(values[best] - v)) best = i
   return best
+}
+
+/** Nearest value the weight wheel can select, in the display unit. */
+export function snapWeight(kg: number, step: number, unit: Unit): number {
+  const values = weightValues(step, unit)
+  return values[nearestIndex(values, toDisplay(kg, unit))]
 }
