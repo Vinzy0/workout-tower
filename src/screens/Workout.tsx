@@ -339,7 +339,7 @@ function SetEditor({
               title={`${ex.name} · set ${a + 1}`}
             />
           </div>
-          <p className="mt-2 text-center text-[11px] font-semibold text-muted">Hold a number, drag up or down, let go</p>
+          <p className="mt-2 text-center text-[11px] font-semibold text-muted">Tap + or −, or hold and drag a number</p>
         </>
       )}
 

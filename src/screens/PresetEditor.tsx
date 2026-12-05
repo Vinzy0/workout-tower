@@ -46,8 +46,10 @@ Past workouts stay in your history.`))) return
   }
 
   const start = async () => {
+    const id = await startSession(preset.id, () => ask('Discard your unfinished workout and start this one?', 'Discard'))
+    if (!id) return
     haptics.tap()
-    nav(`/workout/${await startSession(preset.id)}`)
+    nav(`/workout/${id}`)
   }
 
   return (

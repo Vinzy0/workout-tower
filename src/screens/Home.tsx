@@ -92,10 +92,12 @@ export function Home() {
   const DISCARD = 'Discard your unfinished workout and start this one?'
 
   const start = async (presetId: string) => {
-    if ((openD || (draft && draft.presetId !== presetId)) && !(await ask(DISCARD, 'Discard'))) return
-    haptics.tap()
+    if (openD && !(await ask(DISCARD, 'Discard'))) return
     if (openD) await discardUnfinished()
-    nav(`/workout/${await startSession(presetId)}`)
+    const id = await startSession(presetId, () => ask(DISCARD, 'Discard'))
+    if (!id) return
+    haptics.tap()
+    nav(`/workout/${id}`)
   }
 
   // One open drop at a time: a new one discards the unfinished workout (its muscles go back to the bag).

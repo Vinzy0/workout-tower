@@ -111,7 +111,7 @@ export function Onboarding() {
     },
     {
       title: 'Log with one thumb',
-      body: 'Hold the number, drag up or down, let go. Try it.',
+      body: 'Tap + or −, or hold and drag the number. Try it.',
       content: (
         <div className="w-40">
           <ValueCard values={weightValues(2.5, 'kg')} value={demo} onChange={setDemo} format={fmtNum} caption="kg each" title="Practice" />
