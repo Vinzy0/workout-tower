@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drop cleared today: the healthy (sage) tile. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#261A1A1A">
+    <item>
+        <shape>
+            <solid android:color="@color/widget_healthy" />
+            <corners android:radius="@dimen/widget_radius" />
+        </shape>
+    </item>
+</ripple>

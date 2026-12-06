@@ -23,9 +23,12 @@ Builders and reviewers: Claude Opus 5.5 for sprints 1-5; from Sprint 6, GPT-6.2 
 | 17 Worlds 2 to 7, twists, elite cycle | GPT-6.2 Sol (Ivana) | n/a | 31f8a2a | 6 enemies + boss overlays, trait lines, elite II/III naming |
 | Schedule change | GPT-6.2 Sol (Ivana) | n/a | 53bdb09 | Vince: drop days may be back to back, max 6 a week |
 | 18 Polish and QA | GPT-6.2 Sol (Ivana) | n/a | 77f872b | 15 web demo steps pass (2 fixed), one primary button on Done, reduced-motion pass, README; phone-only checks below |
+| 19 Coach, cardio, widget, juice (Vince, 2026-12-06) | Opus 5.5 x4 (parallel) | Opus 5.5 (ponytail-review) | see feat/cardio-progress | Target pre-fill, last vs today, stall call-outs; treadmill cardio + potion (balance re-run); cute 2x2 widget (CI compiled); Motion celebration pass. Review: fixed cardio false-dip, set 2+ pre-fill, potion message, Finish lock |
 
 ## Phone-only checks for Vince
 
+- [ ] **Sprint 19 widget.** Add the new 2x2 widget. Check the yellow "Drop waiting", sage "Drop cleared" and dark sleepy-crate states, the weekly dots after a workout or cardio, crisp pixel crate, and the picker preview.
+- [ ] **Sprint 19 cardio and coach.** Log a treadmill session from Home and check the potion card. On the next drop, check the wheels start at the target and the Done screen shows last vs today.
 - [ ] **Step 3 (APK feedback).** Open a crate and confirm the thud, tap sounds and haptics during the normal reveal. Switch Android to reduced motion and confirm the reveal goes straight to the cards.
 - [ ] **Step 10 (APK notifications).** On a scheduled day, set the reminder two minutes ahead (default 07:30). Confirm delivery while the app is in the background and tap it to open Home. Check the first-clear permission prompt and the Profile recovery message after denying or revoking permission.
 - [ ] **Step 11 (APK widget).** Add the widget from Profile or the launcher. Confirm it shows “Drop waiting” on a scheduled day, switches to “Drop cleared” on clear, refreshes after relaunch or date rollover, and opens Home when tapped.

@@ -31,6 +31,9 @@ export const SKILLS = {
 } as const
 export type Skill = keyof typeof SKILLS
 
+/** Brewed by a cardio session for the next campaign battle: Iron after a "team fell" loss, else Power. */
+export const POTION = { power: 0.15, iron: 0.25 } as const
+
 export const BOSS_STAGE = 10
 export const ENEMY_STATS = { baseHp: 60, hpPerStage: 32, baseAtk: 12, atkPerStage: 12, defPerStage: 2 } as const
 export const BATTLE = { maxTurns: 30, crit: 2, defenseMult: 0.5, minDamage: 1 } as const

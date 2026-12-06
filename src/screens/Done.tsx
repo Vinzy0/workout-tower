@@ -6,9 +6,10 @@ import { useNavigate, useParams } from 'react-router'
 import { autoBackup } from '../backup'
 import { BattlePlayback } from '../components/BattlePlayback'
 import { Confetti } from '../components/Confetti'
+import { ExerciseRecap } from '../components/ExerciseRecap'
+import { CountUp, FillBar } from '../components/juice'
 import { toast } from '../components/toast'
 import { dropOutcome, outcomeLine } from '../core/drops'
-import { libraryExercise } from '../core/library'
 import { workoutProgress } from '../core/progression'
 import { performed } from '../core/stats'
 import { computeTower } from '../core/tower'
@@ -28,7 +29,12 @@ export function Done() {
   const sessions = useLiveQuery(storage.listSessions)
   const exercises = useLiveQuery(storage.listExercises)
   const goals = useLiveQuery(storage.listGoals)
-  const drop = useLiveQuery(async () => (s?.dropId ? storage.getDrop(s.dropId) : undefined), [s?.dropId])
+  // null = no drop, undefined = loading. Keyed on `id` so it never shows a stale null: rendering before the drop
+  // loads would pop the battle in late and shove the page (and its count-ups) down.
+  const drop = useLiveQuery(async () => {
+    const dropId = (await storage.getSession(id))?.dropId
+    return dropId ? ((await storage.getDrop(dropId)) ?? null) : null
+  }, [id])
   const preset = useLiveQuery(async () => (s ? storage.getPreset(s.presetId) : undefined), [s?.presetId])
   const { game, settings } = useGame()
   const unit = settings?.unit ?? 'kg'
@@ -47,7 +53,7 @@ export function Done() {
   )
   const byId = useMemo(() => new Map(exercises?.map((e) => [e.id, e])), [exercises])
   const progress = useMemo(() => (s && sessions ? workoutProgress(s, sessions) : []), [s, sessions])
-  if (!s || !sessions || !exercises || !tower || (s.dropId && !game)) return null
+  if (!s || !sessions || !exercises || !tower || drop === undefined || (s.dropId && !game)) return null
 
   const done = performed(s)
   const out = drop && dropOutcome(drop, s)
@@ -121,13 +127,17 @@ export function Done() {
         )}
 
         <div className="stagger mt-5 grid w-full grid-cols-3 gap-2">
-          {[
-            [String(sets), sets === 1 ? 'set' : 'sets'],
-            [fmtNum(Math.round(toDisplay(volume, unit))), `${unit} moved`],
-            [minutes ? String(minutes) : String(done.length), minutes ? 'minutes' : 'exercises'],
-          ].map(([v, l]) => (
+          {(
+            [
+              [sets, sets === 1 ? 'set' : 'sets'],
+              [Math.round(toDisplay(volume, unit)), `${unit} moved`],
+              [minutes ?? done.length, minutes ? 'minutes' : 'exercises'],
+            ] as const
+          ).map(([v, l], i) => (
             <div key={l} className="row py-3">
-              <div className="tabular font-display text-2xl font-black">{v}</div>
+              <div className="tabular font-display text-2xl font-black">
+                <CountUp value={v} format={fmtNum} delay={0.25 + i * 0.06} />
+              </div>
               <div className="text-xs font-bold text-muted">{l}</div>
             </div>
           ))}
@@ -140,31 +150,23 @@ export function Done() {
               {week.count}/{week.goal}
             </span>
           </div>
-          <div className="bar">
-            <div className="bg-healthy" style={{ width: `${Math.min(100, (week.count / week.goal) * 100)}%` }} />
-          </div>
+          <FillBar pct={Math.min(100, (week.count / week.goal) * 100)} from={((week.count - 1) / week.goal) * 100} delay={0.45} />
         </div>
 
-        {progress.length > 0 && (
+        {done.length > 0 && (
           <div className="stagger mt-3 w-full space-y-1.5 text-left">
-            {progress.map((p) => {
-              const name = byId.get(p.exerciseId)?.name ?? libraryExercise(p.exerciseId)?.name ?? 'Exercise'
-              const gain = p.kind === 'pr' ? fmtNum(toDisplay(p.weightGain, unit)) : ''
-              return (
-                <div key={p.exerciseId} className="row flex items-center justify-between gap-3 px-3.5 py-2.5">
-                  <span className="min-w-0 truncate text-sm font-extrabold">{name}</span>
-                  {p.kind === 'pr' ? (
-                    <span className="chip tabular shrink-0 bg-healthy">
-                      {p.weightGain > 0 && gain !== '0' ? `PR +${gain} ${unit}` : 'PR'}
-                    </span>
-                  ) : (
-                    <span className="shrink-0 text-xs font-bold text-muted">
-                      {p.kind === 'matched' ? 'Held the line' : 'Bad day, still showed up'}
-                    </span>
-                  )}
-                </div>
-              )
-            })}
+            {done.map((e, i) => (
+              <ExerciseRecap
+                key={e.exerciseId}
+                delay={0.15 + Math.min(i, 4) * 0.06}
+                entry={e}
+                session={s}
+                sessions={sessions}
+                ex={byId.get(e.exerciseId)}
+                unit={unit}
+                progress={progress.find((p) => p.exerciseId === e.exerciseId)}
+              />
+            ))}
           </div>
         )}
 

@@ -9,6 +9,9 @@
     <string name="widget_waiting">Drop waiting</string>
     <string name="widget_expires">Expires at midnight</string>
     <string name="widget_cleared">Drop cleared</string>
-    <string name="widget_next">Next drop: %1$s</string>
+    <string name="widget_next">Next drop %1$s</string>
     <string name="widget_streak">%1$d week streak</string>
+    <string name="widget_week">%1$d of %2$d this week</string>
+    <string name="widget_preview_week">2 of 3 this week</string>
+    <string name="widget_description">Today\'s drop and your week at a glance</string>
 </resources>

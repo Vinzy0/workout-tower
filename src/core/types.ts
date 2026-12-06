@@ -41,6 +41,8 @@ export type Session = {
   finished: boolean
   entries: Entry[]
   dropId?: string // present for drop sessions; presetId is '' for them
+  kind?: 'cardio' // treadmill session: presetId '' and entries [], saved finished
+  cardio?: { seconds: number; meters: number }
   updatedAt: number
   deleted?: boolean
 }

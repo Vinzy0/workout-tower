@@ -13,6 +13,7 @@ describe('buildWidgetState', () => {
     const days = [...scheduleFor(local(5), 2, settings.dropSeed), ...scheduleFor(local(12), 5, settings.dropSeed)]
     expect(buildWidgetState(now, settings, [goal(5, 2), goal(12, 5)], [], [])).toEqual({
       height: 0,
+      week: { done: 0, goal: 2 },
       schedule: days.map((day) => ({ day, cleared: false })),
       updatedAt: now,
     })
@@ -45,7 +46,7 @@ describe('buildWidgetState', () => {
     ])
   })
 
-  it('derives tower height from live finished sessions even before a drop seed exists', () => {
+  it('derives tower height and weekly progress from live finished sessions even before a drop seed exists', () => {
     const now = local(12, 12)
     const sessions = [
       { date: local(5, 8), finished: true },
@@ -55,6 +56,6 @@ describe('buildWidgetState', () => {
       { date: local(12, 9), finished: true, deleted: true },
       { date: local(12, 13), finished: true },
     ]
-    expect(buildWidgetState(now, {}, [goal(5, 2)], [], sessions)).toEqual({ height: 1, schedule: [], updatedAt: now })
+    expect(buildWidgetState(now, {}, [goal(5, 2)], [], sessions)).toEqual({ height: 1, week: { done: 1, goal: 2 }, schedule: [], updatedAt: now })
   })
 })

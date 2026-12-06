@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { isoDate } from '../core/drops'
 import { addWeeks } from '../core/tower'
 import type { Drop, Muscle, Rarity } from '../core/types'
-import { BATTLE, SKILLS } from './balance'
+import { BATTLE, POTION, SKILLS } from './balance'
 import { CARDS } from './cards'
 import { deriveGame, pullCard } from './team'
 
@@ -218,5 +218,29 @@ describe('loss reasons', () => {
     expect(game.levels.tank).toBe(1)
     expect(game.battles[0].lossReason).toMatchObject({ role: 'tank', level: 0, trainMuscle: 'back' })
     expect(deriveGame([first, next], { gear: [] }, next.updatedAt).battles[0].lossReason?.trainMuscle).toBeUndefined()
+  })
+})
+
+describe('cardio potions', () => {
+  const HOUR = 3_600_000
+  const first = clear('quads', ['quads']) // the team falls
+  const next = clear('core', ['core'], 'common', EPOCH + DAY)
+
+  it('brews one Power potion, or Iron after the team fell, for the next cleared drop only', () => {
+    const plain = deriveGame([first, next], {}, next.updatedAt)
+    const game = deriveGame([first, next], {}, next.updatedAt, [EPOCH - HOUR, EPOCH + HOUR, EPOCH + 2 * HOUR, next.updatedAt + HOUR])
+    expect(game.battles.map((b) => b.potion?.kind)).toEqual(['power', 'iron'])
+    expect(game.battles[0].potion?.label).toBe(`Power potion: +${POTION.power * 100}% attack`)
+    expect(game.battles[0].lineup[1].atk).toBeCloseTo(plain.battles[0].lineup[1].atk * (1 + POTION.power))
+    // Two cardio sessions between drops still give one potion: no stacking.
+    expect(game.battles[1].lineup[0].def).toBeCloseTo(plain.battles[1].lineup[0].def * (1 + POTION.iron))
+    expect(game.battles[1].lineup[0].atk).toBe(plain.battles[1].lineup[0].atk)
+    // Cardio never pulls cards or levels roles.
+    expect(game.pulls).toEqual(plain.pulls)
+    expect(game.levels).toEqual(plain.levels)
+  })
+
+  it('no cardio, no potion', () => {
+    expect(deriveGame([first, next], {}, next.updatedAt).battles.every((b) => !b.potion)).toBe(true)
   })
 })

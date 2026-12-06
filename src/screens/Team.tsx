@@ -50,7 +50,7 @@ type RushModalState = {
 /** Team tab: current enemy, 4-card lineup (swap + drag reorder), and battle/mode entries. */
 export function Team() {
   const nav = useNavigate()
-  const { game, drops, settings, now } = useGame()
+  const { game, drops, settings, cardioAt, now } = useGame()
   const [selectedRole, setSelectedRole] = useState<Role | null>(null)
   const [replayOpen, setReplayOpen] = useState(false)
   const [endlessModal, setEndlessModal] = useState<EndlessModalState | null>(null)
@@ -130,7 +130,7 @@ export function Team() {
         bossRush: { ...(fresh.bossRush ?? {}), [game.season.index]: { beaten: run.beaten, at } },
       }
       await storage.putSettings(nextSettings)
-      const nextGame = deriveGame(drops, nextSettings, at)
+      const nextGame = deriveGame(drops, nextSettings, at, cardioAt)
       const ownedById = new Map(nextGame.owned.map((card) => [card.id, card]))
       const rewards = run.pulls.flatMap((pulled, idx) => {
         const ownedCard = ownedById.get(pulled.id)

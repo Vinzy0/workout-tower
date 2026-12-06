@@ -6,6 +6,7 @@ import { ask } from '../components/ask'
 import { ExTile } from '../components/ExerciseIcon'
 import { Sheet } from '../components/Sheet'
 import { Segmented } from '../components/ui'
+import { distUnitOf, fmtDistance, minutesOf, toDistance } from '../core/cardio'
 import { performed } from '../core/stats'
 import { computeTower } from '../core/tower'
 import type { Exercise, Preset, Session, SetEntry, Unit } from '../core/types'
@@ -206,9 +207,10 @@ function SessionCard({
   onView: () => void
 }) {
   const d = new Date(s.date)
+  const list = performed(s)
   return (
     <article className="row p-4">
-      <div className="mb-3 flex items-center gap-3">
+      <div className={`flex items-center gap-3 ${list.length || s.cardio ? 'mb-3' : ''}`}>
         {thumb ? (
           <button onClick={onView} className="press shrink-0">
             <img src={thumb} alt="Workout photo" className="h-14 w-14 rounded-2xl object-cover" />
@@ -225,7 +227,8 @@ function SessionCard({
         <div className="min-w-0 flex-1">
           <h2 className="text-xl leading-tight">{d.toLocaleDateString(undefined, { weekday: 'long' })}</h2>
           <div className="truncate text-sm font-bold text-muted">
-            {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {presets.find((p) => p.id === s.presetId)?.name ?? 'Workout'}
+            {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ·{' '}
+            {s.kind === 'cardio' ? 'Treadmill' : (presets.find((p) => p.id === s.presetId)?.name ?? 'Workout')}
           </div>
         </div>
         <button
@@ -239,8 +242,17 @@ function SessionCard({
           <Trash size={18} />
         </button>
       </div>
+      {s.cardio && (
+        <div className="flex gap-1">
+          {[`${minutesOf(s.cardio)} min`, fmtDistance(toDistance(s.cardio.meters, distUnitOf(unit)), distUnitOf(unit))].map((t) => (
+            <span key={t} className="tabular rounded-lg bg-[#26262b] px-2 py-0.5 text-xs font-bold">
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="space-y-3">
-        {performed(s).map((e) => {
+        {list.map((e) => {
           const ex = byId.get(e.exerciseId)
           return (
             <div key={e.exerciseId} className="flex gap-3">
