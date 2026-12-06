@@ -1,5 +1,5 @@
 import { ask } from '../components/ask'
-import { Check, Flag, Package, PencilSimple, Plus, ShieldCheck } from '@phosphor-icons/react'
+import { Check, Flag, Package, PencilSimple, Plus, ShieldCheck, SneakerMove } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
@@ -197,6 +197,7 @@ export function Home() {
               nav('/cardio')
             }}
           >
+            <SneakerMove size={16} weight="bold" className="hop mr-1 inline align-[-2px]" aria-hidden />
             Cardio
           </TextButton>
         </div>
@@ -404,9 +405,14 @@ function TowerBlock({ b, top, cracked, fx }: { b: Block; top: boolean; cracked: 
   return (
     <div className="relative" style={{ transform: `translateX(${jitter(b.n)}px)` }}>
       <motion.div
-        initial={land ? { y: -420, opacity: 0, scaleY: 1 } : false}
-        animate={land ? { y: [null, 0, 0, 0], opacity: 1, scaleY: [1, 1, 0.86, 1] } : { y: 0, opacity: 1 }}
-        transition={land ? { duration: 0.7, times: [0, 0.55, 0.7, 1], ease: 'easeIn' } : undefined}
+        key={land ? 'landing' : 'still'} // fx arrives after first paint: remount so the drop starts from the sky
+        initial={land ? { y: -420, opacity: 0 } : false}
+        animate={
+          land
+            ? { y: [null, 0, 0, 0, 0], opacity: 1, scaleY: [1, 1, 0.8, 1.05, 1], scaleX: [1, 1, 1.1, 0.97, 1] }
+            : { y: 0, opacity: 1 }
+        }
+        transition={land ? { duration: 0.85, times: [0, 0.5, 0.62, 0.8, 1], ease: ['easeIn', 'easeOut', 'easeInOut', 'easeOut'], opacity: { duration: 0.12 } } : undefined}
         onAnimationComplete={() => land && haptics.heavy()}
         className={`slab slab-${mat} mx-auto flex w-[88%] items-center justify-center font-display text-3xl font-black ${
           cracked ? 'slab-cracked' : ''
@@ -423,10 +429,31 @@ function TowerBlock({ b, top, cracked, fx }: { b: Block; top: boolean; cracked: 
           />
         )}
       </motion.div>
+      {land && <Dust />}
       {MILESTONES.has(b.n) && (
         <span className="chip absolute -top-2 right-[4%] flex items-center gap-1 bg-attention">
           <Flag size={11} weight="fill" /> {b.n} weeks
         </span>
+      )}
+    </div>
+  )
+}
+
+/** A puff of dust either side of a block the moment it lands (0.85 s × 0.5 into the drop). */
+function Dust() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-[-10px]">
+      {[-1, 1].flatMap((side) =>
+        [0, 1, 2].map((i) => (
+          <motion.span
+            key={`${side}${i}`}
+            className="absolute bottom-0 size-3 rounded-full bg-[#55555a]"
+            style={{ [side < 0 ? 'left' : 'right']: '7%' }}
+            initial={{ opacity: 0, scale: 0.4, x: 0, y: 0 }}
+            animate={{ opacity: [0, 0.8, 0], scale: [0.4, 1.2 - i * 0.2, 1.4 - i * 0.2], x: side * (14 + i * 14), y: -4 - i * 5 }}
+            transition={{ delay: 0.42, duration: 0.55, ease: 'easeOut' }}
+          />
+        )),
       )}
     </div>
   )

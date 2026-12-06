@@ -213,12 +213,22 @@ function BattleArena({
           {battle.potion && (
             <motion.span
               initial={reduce ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2 }}
-              className="chip mt-1 inline-flex items-center gap-1 bg-healthy"
+              animate={{ opacity: 1, y: 0, scale: [1, 1.15, 1] }}
+              transition={{ duration: 0.2, scale: { delay: 0.25, duration: 0.4 } }}
+              className="chip relative mt-1 inline-flex items-center gap-1 bg-healthy"
             >
               <Flask size={12} weight="bold" aria-hidden="true" />
               {battle.potion.label}
+              {/* One pulse ring at battle start: the potion is in play. */}
+              {!reduce && (
+                <motion.span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-[6px] border-2 border-healthy-chip"
+                  initial={{ opacity: 0.9, scale: 1 }}
+                  animate={{ opacity: 0, scale: 1.6 }}
+                  transition={{ delay: 0.25, duration: 0.7, ease: 'easeOut' }}
+                />
+              )}
             </motion.span>
           )}
         </div>
