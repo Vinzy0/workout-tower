@@ -39,7 +39,7 @@ const pace = (log: CardioLog) => log.meters / Math.max(1, log.seconds)
 const slower = (a: CardioLog, b: CardioLog) => pace(a) < pace(b) * (1 - 1e-9)
 const notFaster = (a: CardioLog, b: CardioLog) => pace(a) <= pace(b) * (1 + 1e-9)
 
-function planAfter(history: readonly CardioLog[], du: DistUnit, metLastTwo: boolean): CardioPlan {
+function planAfter(history: readonly CardioLog[], du: DistUnit, metLastTwo: boolean, metLast = false): CardioPlan {
   const [a, b, last] = [history.at(-3), history.at(-2), history.at(-1)]
   if (!last) return FIRST[du]
   const minutes = minutesOf(last)
@@ -47,7 +47,8 @@ function planAfter(history: readonly CardioLog[], du: DistUnit, metLastTwo: bool
   const d = (x: CardioLog) => fmtDistance(toDistance(x.meters, du), du)
 
   // Sliding: pace worse two sessions running. Aim to match the session before the dip.
-  if (a && b && slower(b, a) && slower(last, b)) {
+  // Hitting the target never counts as a dip: +2 min targets can round to a hair slower pace.
+  if (!metLast && a && b && slower(b, a) && slower(last, b)) {
     return {
       minutes: minutesOf(a), distance: toDistance(a.meters, du),
       note: `Your pace has dipped two sessions running. Match your earlier ${d(a)} in ${minutesOf(a)} min today.`,
@@ -59,7 +60,7 @@ function planAfter(history: readonly CardioLog[], du: DistUnit, metLastTwo: bool
     : { minutes, distance: snap(distance + BUMP) }
 
   // Stuck: three sessions with no pace improvement.
-  if (a && b && notFaster(b, a) && notFaster(last, b)) {
+  if (!metLast && a && b && notFaster(b, a) && notFaster(last, b)) {
     const go = target.minutes === minutes ? fmtDistance(target.distance, du) : `${fmtDistance(target.distance, du)} in ${target.minutes} min`
     const same = [a, b].every((x) => minutesOf(x) === minutes && toDistance(x.meters, du) === distance)
     const opener = same ? `You've walked ${d(last)} in ${minutes} min three times.` : 'Your pace has held flat for three sessions.'
@@ -74,7 +75,7 @@ export function cardioPlan(history: readonly CardioLog[], du: DistUnit): CardioP
   const met: boolean[] = []
   for (let i = 0; i < history.length; i++) {
     met.push(metTarget(history[i], plan, du))
-    plan = planAfter(history.slice(0, i + 1), du, met.length >= 2 && met[i] && met[i - 1])
+    plan = planAfter(history.slice(0, i + 1), du, met.length >= 2 && met[i] && met[i - 1], met[i])
   }
   return plan
 }

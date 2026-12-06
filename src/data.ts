@@ -52,12 +52,12 @@ export function lastSets(sessions: Session[], exerciseId: string): SetEntry[] | 
   }
 }
 
-/** A new set starts at the progression target; the first time, at last time's set or the defaults. */
+/** Set 1 starts at the progression target; later sets (or no target yet) at last time's set or the defaults. */
 export function nextSet(sessions: Session[], ex: Exercise, entry: Entry, unit: Unit): SetEntry {
-  const target = targetSet(sessions, ex.id, ex.stepSize, unit)
+  const i = entry.sets.length
+  const target = i === 0 && targetSet(sessions, ex.id, ex.stepSize, unit)
   if (target) return target
   const last = lastSets(sessions, ex.id)
-  const i = entry.sets.length
   return last?.[i] ?? entry.sets.at(-1) ?? { weight: ex.defaultWeight, reps: ex.defaultReps }
 }
 

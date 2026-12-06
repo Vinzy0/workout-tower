@@ -37,6 +37,10 @@ describe('cardioPlan', () => {
     expect(cardioPlan([log(20, 2), log(20, 2), log(20, 2.1)], 'km').note).toBeUndefined()
   })
 
+  it('never calls out a dip while every target is met (the +2 min target can round to a hair slower pace)', () => {
+    expect(cardioPlan([log(20, 2), log(20, 2.1), log(22, 2.3), log(24, 2.5)], 'km')).toEqual({ minutes: 26, distance: 2.7 })
+  })
+
   it('sliding wins over stuck and aims to match the session before the dip', () => {
     expect(cardioPlan([log(20, 2.2), log(20, 2.1), log(20, 2)], 'km')).toEqual({
       minutes: 20, distance: 2.2, note: 'Your pace has dipped two sessions running. Match your earlier 2.2 km in 20 min today.',
