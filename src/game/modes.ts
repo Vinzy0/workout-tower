@@ -117,10 +117,11 @@ export function seasonGameRecap(
   season: number,
   drops: readonly Drop[],
   settings: GameSettings,
+  cardioAt: readonly number[] = [],
 ) {
   const start = addWeeks(epoch, season * SEASON_WEEKS)
   const end = addWeeks(start, SEASON_WEEKS)
-  const game = deriveGame(drops, settings, end - 1)
+  const game = deriveGame(drops, settings, end - 1, cardioAt)
   const seasonPulls = game.pulls.filter((pull) => pull.at >= start && pull.at < end)
   let bestPull: OwnedCard | undefined
   for (const pull of seasonPulls) {

@@ -3,7 +3,7 @@ import { MUSCLE_ROLE } from '../core/muscles'
 import { pick, rng } from '../core/rng'
 import { addWeeks } from '../core/tower'
 import type { Drop, Muscle, Rarity, Role, Settings } from '../core/types'
-import { BOSS_STAGE, CARD, DEFAULT_ORDER, RARITY_MULT, ROLE_STATS } from './balance'
+import { BOSS_STAGE, CARD, POTION, DEFAULT_ORDER, RARITY_MULT, ROLE_STATS } from './balance'
 import { enemyFor, enemyStats, simulate, type BattleResult, type CombatCard, type Enemy } from './battle'
 import { CARDS, STARTERS, type Card } from './cards'
 
@@ -19,9 +19,10 @@ export type Pull = {
   bonusLevel: boolean
 }
 export type LossReason = { role: Role; level: number; message: string; muscles: readonly Muscle[]; trainMuscle?: Muscle }
+export type Potion = { kind: 'power' | 'iron'; label: string }
 export type CampaignBattle = {
   dropId: string; at: number; world: number; stage: number; lineup: TeamCard[]
-  enemy: Enemy; crit: boolean; result: BattleResult; lossReason?: LossReason
+  enemy: Enemy; crit: boolean; result: BattleResult; lossReason?: LossReason; potion?: Potion
 }
 export type GameState = ReturnType<typeof deriveGame>
 export type PullPreview = { card: TeamCard; isNew: boolean; bonusLevel: boolean; label: 'New!' | '+1 star' | '+1 level' }
@@ -70,8 +71,23 @@ function explainLoss(loss: 'team-fell' | 'turn-limit', levels: Record<Role, numb
   }
 }
 
-/** Replays campaign clears against the current team settings, using the cards owned at each clear. */
-export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: number) {
+export const POTION_TEXT = {
+  power: { name: 'Power potion', effect: `+${Math.round(POTION.power * 100)}% attack` },
+  iron: { name: 'Iron potion', effect: `+${Math.round(POTION.iron * 100)}% defense` },
+} as const
+
+/** What a cardio session brews now: Iron if the last campaign battle was lost with the team falling, else Power. */
+export function nextPotion(battles: readonly CampaignBattle[]): Potion {
+  const prev = battles.at(-1)?.result
+  const kind = prev && !prev.won && prev.loss === 'team-fell' ? 'iron' : 'power'
+  return { kind, label: `${POTION_TEXT[kind].name}: ${POTION_TEXT[kind].effect}` }
+}
+
+/**
+ * Replays campaign clears against the current team settings, using the cards owned at each clear.
+ * `cardioAt` = finish times of cardio sessions: any between two cleared drops brews one potion for the later drop's battle.
+ */
+export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: number, cardioAt: readonly number[] = []) {
   const live = drops.filter((drop) => !drop.deleted && drop.openedAt <= now)
   const cleared = live.flatMap((drop) => drop.partial || drop.clearedAt == null || drop.clearedAt > now
     ? [] : [{ ...drop, clearedAt: drop.clearedAt }])
@@ -95,6 +111,7 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
   let eligible: Muscle[] | undefined
   let world = 1
   let stage = 1
+  let lastClearAt = -Infinity
 
   const collectCard = (
     card: Card | undefined,
@@ -182,6 +199,8 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
 
     const { drop } = event
     const at = drop.clearedAt
+    const brewed = cardioAt.some((t) => t > lastClearAt && t <= at)
+    lastClearAt = at
     advanceWorld(at)
     for (const muscle of drop.muscles) {
       const role = roleFor(muscle)
@@ -195,11 +214,14 @@ export function deriveGame(drops: readonly Drop[], settings: GameSettings, now: 
       continue
     }
 
-    const { lineup } = teamAt(at)
+    const potion = brewed ? nextPotion(battles) : undefined
+    const lineup = teamAt(at).lineup.map((card) => !potion ? card
+      : potion.kind === 'iron' ? { ...card, def: card.def * (1 + POTION.iron) } : { ...card, atk: card.atk * (1 + POTION.power) })
     const baseEnemy = enemyFor(world, stage)
     const crit = Boolean(drop.prs?.length)
     const result = simulate(lineup, baseEnemy, baseEnemy.twist, crit)
     const battle: CampaignBattle = { dropId: drop.id, at, world, stage, lineup, enemy: effectiveEnemy(baseEnemy), crit, result }
+    if (potion) battle.potion = potion
     if (!result.won) {
       eligible ??= focusOptions(deriveBag(cleared, settings.dropSeed ?? ''), settings.gear)
       battle.lossReason = explainLoss(result.loss, levels, eligible)

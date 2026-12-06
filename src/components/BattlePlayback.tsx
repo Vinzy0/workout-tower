@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Flask } from '@phosphor-icons/react'
 import { animate, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -210,6 +210,17 @@ function BattleArena({
             {title ?? `World ${battle.world} · stage ${battle.world}-${battle.stage}`}
             {battle.crit ? ' · PR crit' : ''}
           </p>
+          {battle.potion && (
+            <motion.span
+              initial={reduce ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+              className="chip mt-1 inline-flex items-center gap-1 bg-healthy"
+            >
+              <Flask size={12} weight="bold" aria-hidden="true" />
+              {battle.potion.label}
+            </motion.span>
+          )}
         </div>
         {done ? (
           <div className="flex items-center gap-2">

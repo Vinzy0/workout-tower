@@ -44,18 +44,24 @@ function syntheticDrops(seed: number, perWeek: number, skipped: readonly Muscle[
 }
 
 it('meets the World 1 balance targets over eight synthetic training streams', () => {
-  const scenarios: { label: string; perWeek: number; skipped: Muscle[]; minWins: number; maxWins: number }[] = [
+  type Scenario = { label: string; perWeek: number; skipped: Muscle[]; minWins: number; maxWins: number; potions?: boolean }
+  const base: Scenario[] = [
     { label: 'Chill', perWeek: 2, skipped: [], minWins: 0, maxWins: 0 },
     { label: 'Steady balanced', perWeek: 3, skipped: [], minWins: 7, maxWins: 8 },
     { label: 'Steady skipping legs', perWeek: 3, skipped: ['quads', 'hams'], minWins: 0, maxWins: 0 },
     { label: 'Steady skipping core and back', perWeek: 3, skipped: ['core', 'back'], minWins: 0, maxWins: 0 },
     { label: 'Steady skipping arms', perWeek: 3, skipped: ['biceps', 'triceps'], minWins: 0, maxWins: 0 },
   ]
+  // A cardio potion before every battle: Chill may sneak up to 2 wins, but cardio never replaces a skipped group.
+  const scenarios: Scenario[] = [...base, ...base.map((s) => ({
+    ...s, label: `${s.label} + potions`, potions: true, maxWins: s.label === 'Chill' ? 2 : s.maxWins,
+  }))]
   const seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-  const results = scenarios.map(({ label, perWeek, skipped }) => {
+  const results = scenarios.map(({ label, perWeek, skipped, potions }) => {
     const clears = seeds.map((seed) => {
       const drops = syntheticDrops(seed, perWeek, skipped)
-      const game = deriveGame(drops, {}, drops.at(-1)!.updatedAt)
+      const cardioAt = potions ? drops.map((drop) => drop.openedAt - 60 * 60 * 1000) : []
+      const game = deriveGame(drops, {}, drops.at(-1)!.updatedAt, cardioAt)
       const boss = game.battles.find((battle) => battle.world === 1 && battle.stage === BOSS_STAGE && battle.result.won)
       return boss ? drops.findIndex((drop) => drop.id === boss.dropId) + 1 : null
     })

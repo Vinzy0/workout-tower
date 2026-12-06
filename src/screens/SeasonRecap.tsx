@@ -6,6 +6,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { MUSCLE_LABEL } from '../core/muscles'
 import { recapFor } from '../core/seasonRecap'
 import type { Muscle } from '../core/types'
+import { cardioTimes } from '../core/cardio'
 import { seasonGameRecap } from '../game/modes'
 import { share } from '../platform/share'
 import { storage } from '../platform/storage'
@@ -50,7 +51,7 @@ export function SeasonRecap() {
   if (!drops || !sessions || !settings || !season) return null
   if (!Number.isInteger(index) || index < 0 || index >= season.index) return <Navigate to="/profile" replace />
   const { cleared, sets, prs, mostTrained, leastTrained, musclesTrained } = recapFor(season.epoch, index, drops, sessions)
-  const { bestPullLabel, worldLabel } = seasonGameRecap(season.epoch, index, drops, settings)
+  const { bestPullLabel, worldLabel } = seasonGameRecap(season.epoch, index, drops, settings, cardioTimes(sessions))
   const title = `Season ${index + 1} recap`
   const stats = [
     { label: 'Drops cleared', value: cleared, Icon: Archive, featured: true },

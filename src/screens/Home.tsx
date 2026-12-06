@@ -173,7 +173,7 @@ export function Home() {
             Summon a drop
           </button>
         )}
-        <div className="flex justify-center gap-6 text-sm font-extrabold text-muted">
+        <div className="flex flex-wrap justify-center gap-x-5 text-sm font-extrabold text-muted">
           {(status.kind === 'open' || status.kind === 'waiting') && <TextButton onClick={() => newDrop('summon')}>Summon a drop</TextButton>}
           <TextButton
             onClick={() => {
@@ -190,6 +190,14 @@ export function Home() {
             }}
           >
             {freeDraft ? 'Resume free workout' : 'Free workout'}
+          </TextButton>
+          <TextButton
+            onClick={() => {
+              haptics.tap()
+              nav('/cardio')
+            }}
+          >
+            Cardio
           </TextButton>
         </div>
       </div>

@@ -1,8 +1,9 @@
 // App actions on top of the storage interface. No platform APIs here.
 import { deriveBag, drawDrop, dropSize, isOpen, isoDate, rarityFor, seasonOf } from './core/drops'
 import { LIBRARY } from './core/library'
+import { targetSet } from './core/progression'
 import { computeTower } from './core/tower'
-import type { Drop, DropKind, Entry, Exercise, Muscle, Preset, Session, SetEntry } from './core/types'
+import type { Drop, DropKind, Entry, Exercise, Muscle, Preset, Session, SetEntry, Unit } from './core/types'
 import { newId, storage } from './platform/storage'
 
 export async function createPreset(): Promise<Preset> {
@@ -51,7 +52,10 @@ export function lastSets(sessions: Session[], exerciseId: string): SetEntry[] | 
   }
 }
 
-export function nextSet(sessions: Session[], ex: Exercise, entry: Entry): SetEntry {
+/** A new set starts at the progression target; the first time, at last time's set or the defaults. */
+export function nextSet(sessions: Session[], ex: Exercise, entry: Entry, unit: Unit): SetEntry {
+  const target = targetSet(sessions, ex.id, ex.stepSize, unit)
+  if (target) return target
   const last = lastSets(sessions, ex.id)
   const i = entry.sets.length
   return last?.[i] ?? entry.sets.at(-1) ?? { weight: ex.defaultWeight, reps: ex.defaultReps }
@@ -65,16 +69,13 @@ export async function startSession(presetId: string, confirmDiscard: () => Promi
     if (!(await confirmDiscard())) return null
     await storage.deleteSession(draft.id)
   }
-  const preset = await storage.getPreset(presetId)
-  const sessions = await storage.listSessions()
+  const [preset, sessions, { unit }] = await Promise.all([storage.getPreset(presetId), storage.listSessions(), storage.getSettings()])
   const entries: Entry[] = []
   for (const id of preset?.exerciseIds ?? []) {
     const ex = await storage.getExercise(id)
     if (!ex) continue
-    const last = lastSets(sessions, id)
-    // One set at a time: start with set 1 only (last time's set 1, else defaults). "Next set" adds more.
-    const sets = [last?.[0] ?? { weight: ex.defaultWeight, reps: ex.defaultReps }]
-    entries.push({ exerciseId: id, sets, done: false })
+    // One set at a time: start with set 1 only (the target, else last time's set 1, else defaults). "Next set" adds more.
+    entries.push({ exerciseId: id, sets: [nextSet(sessions, ex, { exerciseId: id, sets: [], done: false }, unit)], done: false })
   }
   const s: Session = { id: newId(), presetId, date: Date.now(), finished: false, entries, updatedAt: Date.now() }
   await storage.putSession(s)
@@ -106,11 +107,11 @@ export async function startDropSession(drop: Drop): Promise<string> {
     if (draft.dropId === drop.id) return draft.id
     await storage.deleteSession(draft.id) // one open workout at a time; the caller already asked
   }
-  const sessions = await storage.listSessions()
+  const [sessions, { unit }] = await Promise.all([storage.listSessions(), storage.getSettings()])
   const entries: Entry[] = []
   for (const id of drop.exerciseIds) {
     const ex = await ensureExercise(id)
-    if (ex) entries.push({ exerciseId: id, sets: [nextSet(sessions, ex, { exerciseId: id, sets: [], done: false })], done: false })
+    if (ex) entries.push({ exerciseId: id, sets: [nextSet(sessions, ex, { exerciseId: id, sets: [], done: false }, unit)], done: false })
   }
   const s: Session = { id: newId(), presetId: '', dropId: drop.id, date: Date.now(), finished: false, entries, updatedAt: Date.now() }
   await storage.putSession(s)
@@ -139,4 +140,15 @@ export function daysAgo(t: number, now = Date.now()): string {
   if (days <= 0) return 'today'
   if (days === 1) return 'yesterday'
   return `${days} days ago`
+}
+
+/** Saves a treadmill session, already finished (no draft). It counts for the tower but never clears a drop. */
+export async function saveCardio(cardio: { seconds: number; meters: number }): Promise<Session> {
+  const now = Date.now()
+  const s: Session = {
+    id: newId(), presetId: '', kind: 'cardio', cardio, startedAt: now - cardio.seconds * 1000, date: now,
+    finished: true, entries: [], updatedAt: now,
+  }
+  await storage.putSession(s)
+  return s
 }

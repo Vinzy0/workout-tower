@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { isoDate } from '../core/drops'
+import { cardioTimes } from '../core/cardio'
 import type { Drop, Settings } from '../core/types'
 import { storage } from '../platform/storage'
 import { deriveGame, type GameState } from './team'
@@ -25,19 +26,19 @@ function maxBossRushAt(settings?: Settings) {
   return max
 }
 
-function cacheKey(drops: readonly Drop[], settings: Settings, now: number) {
+function cacheKey(drops: readonly Drop[], settings: Settings, now: number, cardioAt: readonly number[]) {
   const lastUpdatedAt = maxDropUpdatedAt(drops)
   const team = settings.team ? JSON.stringify(settings.team) : ''
   const gear = settings.gear ? settings.gear.join(',') : ''
   const bossRush = settings.bossRush ? JSON.stringify(settings.bossRush) : ''
-  return `${drops.length}|${lastUpdatedAt}|${settings.updatedAt}|${settings.dropSeed ?? ''}|${team}|${gear}|${bossRush}|${now}`
+  return `${drops.length}|${lastUpdatedAt}|${settings.updatedAt}|${settings.dropSeed ?? ''}|${team}|${gear}|${bossRush}|${now}|${cardioAt.join(',')}`
 }
 
-/** Memoises deriveGame on (drops.length, lastUpdatedAt) plus team/gear/seed/bossRush settings (PRD 4.4). */
-export function memoDeriveGame(drops: readonly Drop[], settings: Settings, now: number): GameState {
-  const key = cacheKey(drops, settings, now)
+/** Memoises deriveGame on (drops.length, lastUpdatedAt) plus team/gear/seed/bossRush settings and cardio times (PRD 4.4). */
+export function memoDeriveGame(drops: readonly Drop[], settings: Settings, now: number, cardioAt: readonly number[] = []): GameState {
+  const key = cacheKey(drops, settings, now, cardioAt)
   if (cached?.key === key) return cached.state
-  const state = deriveGame(drops, settings, now)
+  const state = deriveGame(drops, settings, now, cardioAt)
   cached = { key, state }
   return state
 }
@@ -46,6 +47,7 @@ export function memoDeriveGame(drops: readonly Drop[], settings: Settings, now: 
 export function useGame() {
   const drops = useLiveQuery(storage.listDrops)
   const settings = useLiveQuery(storage.getSettings)
+  const cardioAt = useLiveQuery(async () => cardioTimes(await storage.listSessions()))
   const [now, setNow] = useState(() => sessionNow)
 
   useEffect(() => {
@@ -62,6 +64,6 @@ export function useGame() {
   }, [])
 
   const effectiveNow = Math.max(now, drops ? maxDropUpdatedAt(drops) : 0, maxBossRushAt(settings))
-  const game = drops && settings ? memoDeriveGame(drops, settings, effectiveNow) : undefined
-  return { game, drops, settings, now: effectiveNow }
+  const game = drops && settings && cardioAt ? memoDeriveGame(drops, settings, effectiveNow, cardioAt) : undefined
+  return { game, drops, settings, cardioAt, now: effectiveNow }
 }
