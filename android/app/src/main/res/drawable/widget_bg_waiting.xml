@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drop waiting today: the attention (butter) tile. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#261A1A1A">
+    <item>
+        <shape>
+            <solid android:color="@color/widget_attention" />
+            <corners android:radius="@dimen/widget_radius" />
+        </shape>
+    </item>
+</ripple>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One weekly-goal dot. DropWidget adds one per session in this week's goal. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_dot"
+    android:layout_width="8dp"
+    android:layout_height="8dp"
+    android:layout_marginEnd="4dp"
+    android:importantForAccessibility="no"
+    android:src="@drawable/widget_dot_full" />

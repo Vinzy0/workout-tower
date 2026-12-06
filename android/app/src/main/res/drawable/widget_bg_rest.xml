@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No drop today: the dark surface. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#FF222226">
+    <item>
+        <shape>
+            <solid android:color="@color/widget_surface" />
+            <corners android:radius="@dimen/widget_radius" />
+        </shape>
+    </item>
+</ripple>

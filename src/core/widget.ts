@@ -31,5 +31,7 @@ export function buildWidgetState(
   }
 
   const dates = sessions.filter((s) => s.finished && !s.deleted).map((s) => s.date)
-  return { height: computeTower(dates, goals, now).height, schedule, updatedAt: now }
+  const tower = computeTower(dates, goals, now)
+  // Every finished session counts toward the week, whatever its kind.
+  return { height: tower.height, week: { done: tower.week.count, goal: tower.week.goal }, schedule, updatedAt: now }
 }

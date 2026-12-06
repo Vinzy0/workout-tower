@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drop widget tokens, from DESIGN.md (Pastel Blocks, dark mode). -->
+<resources>
+    <color name="widget_attention">#EEDC9A</color>
+    <color name="widget_healthy">#C3DDBF</color>
+    <color name="widget_surface">#17171A</color>
+    <color name="widget_ink">#1A1A1A</color>
+    <color name="widget_ink_muted">#B31A1A1A</color>
+    <color name="widget_text">#ECEBE8</color>
+    <color name="widget_text_muted">#8A8A8A</color>
+    <dimen name="widget_radius">18dp</dimen>
+</resources>
