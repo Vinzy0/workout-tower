@@ -4,14 +4,12 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { autoBackup } from '../backup'
-import { FillBar } from '../components/juice'
 import { TopBar } from '../components/ui'
 import { ValueCard } from '../components/ValueCard'
 import {
   cardioLine, cardioPlan, cardioSessions, DIST_STEP, distUnitOf, fmtDist, fmtDistance, metTarget, toMeters,
   type CardioLog, type CardioPlan,
 } from '../core/cardio'
-import { computeTower } from '../core/tower'
 import { daysAgo, saveCardio } from '../data'
 import { nextPotion, POTION_TEXT, type Potion } from '../game/team'
 import { useGame } from '../game/useGame'
@@ -24,12 +22,11 @@ const DISTANCES = Array.from({ length: 30 / DIST_STEP + 1 }, (_, i) => Math.roun
 /** 'brewing' = a potion from earlier cardio is already waiting; null = no battle coming (victory lap). */
 type Finished = { log: CardioLog; plan: CardioPlan; potion: Potion | 'brewing' | null; at: number }
 
-/** Log a treadmill session: two wheels, one button. Counts for the tower and brews a potion, never stands in for a drop. */
+/** Log a treadmill session: two wheels, one button. Brews a potion; never counts for the tower or stands in for a drop. */
 export function Cardio() {
   const nav = useNavigate()
   const reduce = useReducedMotion()
   const sessions = useLiveQuery(storage.listSessions)
-  const goals = useLiveQuery(storage.listGoals)
   const { game, settings, drops, cardioAt } = useGame()
   const du = distUnitOf(settings?.unit ?? 'kg')
   const logs = useMemo(() => (sessions ? cardioSessions(sessions) : undefined), [sessions])
@@ -38,7 +35,7 @@ export function Cardio() {
   const [done, setDone] = useState<Finished | null>(null)
   const saving = useRef(false)
 
-  if (!sessions || !goals || !logs || !plan || !game) return null
+  if (!sessions || !logs || !plan || !game) return null
   const minutes = picked.minutes ?? plan.minutes
   const distance = picked.distance ?? plan.distance
   const last = logs.at(-1)
@@ -61,7 +58,6 @@ export function Cardio() {
   }
 
   if (done) {
-    const { week } = computeTower(sessions.filter((s) => s.finished).map((s) => s.date), goals, done.at)
     const rise = (i: number) => (reduce ? {} : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.2, delay: 0.06 * i } })
     return (
       <div className="safe-top safe-bottom flex h-full flex-col px-[18px]">
@@ -77,6 +73,7 @@ export function Cardio() {
           </motion.div>
           <h1 className="mt-5 text-[34px] leading-tight">Cardio done</h1>
           <p className="tabular font-bold text-muted">Treadmill · {cardioLine(done.log, du)}</p>
+          <p className="mt-1 text-xs font-bold text-muted">Bonus day. Only lifting builds your tower.</p>
           {metTarget(done.log, done.plan, du) && (
             <motion.span
               initial={reduce ? false : { scale: 0, rotate: -8 }}
@@ -88,16 +85,8 @@ export function Cardio() {
             </motion.span>
           )}
 
-          <motion.div {...rise(2)} className="row mt-6 w-full p-3 text-left">
-            <div className="mb-2 flex justify-between text-sm font-extrabold">
-              <span>+1 this week</span>
-              <span className="tabular text-muted">{week.count}/{week.goal}</span>
-            </div>
-            <FillBar pct={Math.min(100, (week.count / week.goal) * 100)} from={((week.count - 1) / week.goal) * 100} delay={0.35} />
-          </motion.div>
-
           {done.potion && (
-            <motion.div {...rise(3)} className="row mt-2 flex w-full items-center gap-3 p-3 text-left">
+            <motion.div {...rise(2)} className="row mt-6 flex w-full items-center gap-3 p-3 text-left">
               <BrewingFlask />
               {done.potion === 'brewing' ? (
                 <div className="min-w-0">

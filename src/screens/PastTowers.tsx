@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { TopBar } from '../components/ui'
-import { addWeeks, computeTower, materialForHeight } from '../core/tower'
+import { addWeeks, computeTower, materialForHeight, towerDates } from '../core/tower'
 import { storage } from '../platform/storage'
 
 const fmt = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -9,11 +9,7 @@ export function PastTowers() {
   const sessions = useLiveQuery(storage.listSessions)
   const goals = useLiveQuery(storage.listGoals)
   if (!sessions || !goals) return null
-  const t = computeTower(
-    sessions.filter((s) => s.finished).map((s) => s.date),
-    goals,
-    Date.now(),
-  )
+  const t = computeTower(towerDates(sessions), goals, Date.now())
   const past = [...t.pastTowers].reverse()
 
   return (

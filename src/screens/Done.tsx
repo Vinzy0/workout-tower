@@ -12,7 +12,7 @@ import { toast } from '../components/toast'
 import { dropOutcome, outcomeLine } from '../core/drops'
 import { workoutProgress } from '../core/progression'
 import { performed } from '../core/stats'
-import { computeTower } from '../core/tower'
+import { computeTower, towerDates } from '../core/tower'
 import { fmtNum, toDisplay } from '../core/units'
 import { useGame } from '../game/useGame'
 import { pickPhoto, resize } from '../platform/camera'
@@ -48,7 +48,7 @@ export function Done() {
   }, [])
 
   const tower = useMemo(
-    () => (sessions && goals ? computeTower(sessions.filter((x) => x.finished).map((x) => x.date), goals, Date.now()) : null),
+    () => (sessions && goals ? computeTower(towerDates(sessions), goals, Date.now()) : null),
     [sessions, goals],
   )
   const byId = useMemo(() => new Map(exercises?.map((e) => [e.id, e])), [exercises])

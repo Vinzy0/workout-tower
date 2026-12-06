@@ -2,7 +2,7 @@
 import { deriveBag, drawDrop, dropSize, isOpen, isoDate, rarityFor, seasonOf } from './core/drops'
 import { LIBRARY } from './core/library'
 import { targetSet } from './core/progression'
-import { computeTower } from './core/tower'
+import { computeTower, towerDates } from './core/tower'
 import type { Drop, DropKind, Entry, Exercise, Muscle, Preset, Session, SetEntry, Unit } from './core/types'
 import { newId, storage } from './platform/storage'
 
@@ -87,7 +87,7 @@ export async function openDrop(kind: DropKind, focus?: Muscle): Promise<Drop> {
   const [drops, sessions, goals, settings] = await Promise.all([storage.listDrops(), storage.listSessions(), storage.listGoals(), storage.getSettings()])
   if (!settings.dropSeed) throw new Error('No drop seed yet')
   const now = Date.now()
-  const { height } = computeTower(sessions.filter((s) => s.finished).map((s) => s.date), goals, now)
+  const { height } = computeTower(towerDates(sessions), goals, now)
   const size = dropSize(height, !drops.some((d) => d.clearedAt != null || d.partial))
   const id = newId()
   const season = seasonOf(drops, now).index
@@ -142,7 +142,7 @@ export function daysAgo(t: number, now = Date.now()): string {
   return `${days} days ago`
 }
 
-/** Saves a treadmill session, already finished (no draft). It counts for the tower but never clears a drop. */
+/** Saves a treadmill session, already finished (no draft). It brews a potion but never counts for the tower or clears a drop. */
 export async function saveCardio(cardio: { seconds: number; meters: number }): Promise<Session> {
   const now = Date.now()
   const s: Session = {

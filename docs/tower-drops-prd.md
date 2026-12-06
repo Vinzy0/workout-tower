@@ -126,10 +126,9 @@ Rules:
 
 | Streak height (weeks) | Exercises | Sets each |
 |---|---|---|
-| 0 to 1 | 3 | 2 (first drop ever: 1) |
-| 2 to 3 | 3 | 2 |
-| 4 to 7 | 3 | 3 |
-| 8+ | 4 | 3 |
+| 0 to 3 | 3 | 3 (first drop ever: 2) |
+| 4 to 7 | 4 | 3 |
+| 8+ | 4 | 4 |
 
 Sets are a target: the workout screen still allows "Next set" beyond it (existing behaviour).
 
@@ -907,3 +906,4 @@ export function run(perWeek,weeks,skip=[],seed=1,opts={}){P={...P0,...opts};LEAN
 - Cardio and potions (Vince): a treadmill session is a `Session` with `kind: 'cardio'`, `cardio: { seconds, meters }`, `presetId: ''` and no entries, saved finished from `/cardio` (Home's "Cardio" text button). It counts for the weekly tower like any finished session and never creates, clears or stands in for a drop, so drop status, reminders and the widget are unchanged. Targets live in `core/cardio.ts`: last minutes at last distance + 0.1 km (0.1 mi in `lb` mode); after two targets met in a row (target distance within target minutes) +2 min at the same pace, distance rounded to 0.05. Coach notes: stuck (no pace gain over 3 sessions) and sliding (pace down 2 sessions running, wins over stuck); while sliding the target is the session before the dip, so the note and the target agree. A cardio session brews one potion (no stacking) for the battle of the next cleared drop after it, derived in `deriveGame(..., cardioAt)`: Iron (+25% DEF) after a "team fell" loss, else Power (+15% ATK) (`POTION` in `balance.ts`). Campaign only. A potion whose next cleared drop is a victory lap has no battle and is spent. The balance test runs every scenario again with a potion before every battle: Steady stays 8/8, Chill 0/8 and every skip 0/8.
 - Progression coach (Vince): set 1 of a new exercise entry starts at the `targetFor` primary target; later sets start at last time's set. Done shows last vs today per exercise, with "Close one, still counts" for a dip of 1 rep or one step. `coachNote`: sliding (best weight down 2 sessions running) > reset (5+ sessions without beating the best, suggests ~10% lighter) > stuck (3+). After a PR over last session while still under the all-time best, Done cheers instead of repeating the stall. Cardio targets that are met never count as a dip or a stall.
 - Widget v2 (Vince): replaces the 2x1 strip in 2.9 with a 2x2 resizable tile: butter (drop waiting), sage (cleared) or dark (rest day) with the pixel crate closed, open or sleepy, plus weekly dots from `week: { done, goal }` (all finished sessions, cardio included). Old JSON without `week` hides the dots.
+- Muscle first (Vince, 2026-12-06): the tower counts lifting sessions only (drops and free workouts, `towerDates`). Treadmill cardio brews a potion and shows in History but never fills the week; this supersedes "cardio counts toward the tower" and the widget's "cardio included" dots. Drops grow faster for hypertrophy (2.2 table): 3x3 from the start, 4x3 at height 4, 4x4 at 8+, about 10 hard sets per muscle a week at 5 drops. Drops stay at 4 muscles max because the cooldown leaves only the other 4 for the next drop.

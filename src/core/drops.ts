@@ -21,9 +21,11 @@ export function scheduleFor(weekStart: number, goal: number, dropSeed: string): 
 
 /** Exercises and target sets each for a drop opened at tower `height` (PRD 2.2). */
 export function dropSize(height: number, isFirstDrop: boolean): { exercises: number; sets: number } {
-  if (height >= 8) return { exercises: 4, sets: 3 }
-  if (height >= 4) return { exercises: 3, sets: 3 }
-  return { exercises: 3, sets: isFirstDrop && height <= 1 ? 1 : 2 }
+  // About 10 hard sets per muscle a week at 5 drops once the streak is 8+ (4 muscles x 4 sets x 5 / 8 muscles).
+  // Never above 4 muscles: the cooldown leaves only the other 4 for the next drop.
+  if (height >= 8) return { exercises: 4, sets: 4 }
+  if (height >= 4) return { exercises: 4, sets: 3 }
+  return { exercises: 3, sets: isFirstDrop && height <= 1 ? 2 : 3 }
 }
 
 export const SEASON_WEEKS = 6

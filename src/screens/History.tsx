@@ -8,7 +8,7 @@ import { Sheet } from '../components/Sheet'
 import { Segmented } from '../components/ui'
 import { distUnitOf, fmtDistance, minutesOf, toDistance } from '../core/cardio'
 import { performed } from '../core/stats'
-import { computeTower } from '../core/tower'
+import { computeTower, towerDates } from '../core/tower'
 import type { Exercise, Preset, Session, SetEntry, Unit } from '../core/types'
 import { fmtWeight, toDisplay } from '../core/units'
 import { pickPhoto, resize } from '../platform/camera'
@@ -77,7 +77,7 @@ export function History() {
             setMonth={setMonth}
             done={done}
             thumbs={thumbs}
-            streak={computeTower(done.map((s) => s.date), goals, Date.now()).height}
+            streak={computeTower(towerDates(done), goals, Date.now()).height}
             onPick={setDay}
           />
         ) : (
