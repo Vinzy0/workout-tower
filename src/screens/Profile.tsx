@@ -7,7 +7,7 @@ import { crop } from '../components/crop'
 import { ExTile } from '../components/ExerciseIcon'
 import { TopBar } from '../components/ui'
 import { liftHistory, performed } from '../core/stats'
-import { computeTower } from '../core/tower'
+import { computeTower, towerDates } from '../core/tower'
 import type { Profile as ProfileT } from '../core/types'
 import { toDisplay } from '../core/units'
 import { createPreset } from '../data'
@@ -35,7 +35,7 @@ export function Profile() {
     storage.putSettings({ ...settings, profile: p })
   }
 
-  const tower = computeTower(done.map((s) => s.date), goals, Date.now())
+  const tower = computeTower(towerDates(done), goals, Date.now())
   const moved = done.reduce((v, s) => v + performed(s).reduce((a, e) => a + e.sets.reduce((b, x) => b + x.weight * x.reps, 0), 0), 0)
   const now = new Date()
   const thisMonth = done.filter((s) => new Date(s.date).getMonth() === now.getMonth() && new Date(s.date).getFullYear() === now.getFullYear()).length

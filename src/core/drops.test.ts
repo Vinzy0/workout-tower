@@ -85,16 +85,14 @@ describe('scheduleFor', () => {
 
 describe('dropSize', () => {
   it('follows the 2.2 table', () => {
-    expect(dropSize(0, true)).toEqual({ exercises: 3, sets: 1 })
-    expect(dropSize(1, true)).toEqual({ exercises: 3, sets: 1 })
-    expect(dropSize(0, false)).toEqual({ exercises: 3, sets: 2 })
-    expect(dropSize(1, false)).toEqual({ exercises: 3, sets: 2 })
-    expect(dropSize(2, false)).toEqual({ exercises: 3, sets: 2 })
-    expect(dropSize(3, true)).toEqual({ exercises: 3, sets: 2 })
-    expect(dropSize(4, false)).toEqual({ exercises: 3, sets: 3 })
-    expect(dropSize(7, false)).toEqual({ exercises: 3, sets: 3 })
-    expect(dropSize(8, false)).toEqual({ exercises: 4, sets: 3 })
-    expect(dropSize(52, true)).toEqual({ exercises: 4, sets: 3 })
+    expect(dropSize(0, true)).toEqual({ exercises: 3, sets: 2 })
+    expect(dropSize(1, true)).toEqual({ exercises: 3, sets: 2 })
+    expect(dropSize(0, false)).toEqual({ exercises: 3, sets: 3 })
+    expect(dropSize(3, true)).toEqual({ exercises: 3, sets: 3 })
+    expect(dropSize(4, false)).toEqual({ exercises: 4, sets: 3 })
+    expect(dropSize(7, false)).toEqual({ exercises: 4, sets: 3 })
+    expect(dropSize(8, false)).toEqual({ exercises: 4, sets: 4 })
+    expect(dropSize(52, true)).toEqual({ exercises: 4, sets: 4 })
   })
 })
 

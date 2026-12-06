@@ -1,5 +1,5 @@
 import { isoDate, scheduleFor } from './drops'
-import { addWeeks, computeTower, goalAt, weekStart } from './tower'
+import { addWeeks, computeTower, goalAt, towerDates, weekStart } from './tower'
 import type { Drop, GoalChange, Session, Settings } from './types'
 
 export function buildWidgetState(
@@ -7,7 +7,7 @@ export function buildWidgetState(
   { dropSeed }: Pick<Settings, 'dropSeed'>,
   goals: GoalChange[],
   drops: Pick<Drop, 'kind' | 'day' | 'clearedAt' | 'deleted'>[],
-  sessions: Pick<Session, 'date' | 'finished' | 'deleted'>[],
+  sessions: Pick<Session, 'date' | 'finished' | 'deleted' | 'kind'>[],
 ) {
   const week = weekStart(now)
   const today = isoDate(now)
@@ -30,8 +30,6 @@ export function buildWidgetState(
     schedule.sort((a, b) => a.day.localeCompare(b.day))
   }
 
-  const dates = sessions.filter((s) => s.finished && !s.deleted).map((s) => s.date)
-  const tower = computeTower(dates, goals, now)
-  // Every finished session counts toward the week, whatever its kind.
+  const tower = computeTower(towerDates(sessions), goals, now)
   return { height: tower.height, week: { done: tower.week.count, goal: tower.week.goal }, schedule, updatedAt: now }
 }

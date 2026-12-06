@@ -1,4 +1,8 @@
-import { DEFAULT_GOAL, type GoalChange } from './types'
+import { DEFAULT_GOAL, type GoalChange, type Session } from './types'
+
+/** Days that build the tower: finished lifting sessions (drops and free workouts). Treadmill cardio brews a potion instead. */
+export const towerDates = (sessions: readonly Pick<Session, 'date' | 'finished' | 'deleted' | 'kind'>[]) =>
+  sessions.filter((s) => s.finished && !s.deleted && s.kind !== 'cardio').map((s) => s.date)
 
 // Weeks run Monday 00:00 to Sunday 23:59, device local time (Asia/Manila for Vince).
 export function weekStart(t: number): number {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cardioPlan, cardioSessions, fmtDistance, metTarget, toDistance, toMeters, type CardioLog } from './cardio'
 import { dropStatus, scheduleFor } from './drops'
 import { dropNotifications } from './notifications'
-import { computeTower, weekStart } from './tower'
+import { computeTower, towerDates, weekStart } from './tower'
 import { buildWidgetState } from './widget'
 import type { GoalChange, Session } from './types'
 
@@ -55,16 +55,16 @@ it('converts and formats distances in 0.05 steps', () => {
   expect(fmtDistance(2.05, 'km')).toBe('2.05 km')
 })
 
-it('a finished cardio session adds to the weekly tower count', () => {
+it('a finished cardio session never counts for the weekly tower (lifting only)', () => {
   const at = new Date(2026, 0, 6, 18).getTime()
   const goals: GoalChange[] = [{ id: 'g', goal: 2, at: new Date(2026, 0, 5).getTime(), updatedAt: 0 }]
   const lift: Session = { id: 'a', presetId: 'p', date: at, finished: true, entries: [], updatedAt: at }
   const cardio: Session = { id: 'b', presetId: '', kind: 'cardio', cardio: { seconds: 1200, meters: 2000 }, date: at + 1, finished: true, entries: [], updatedAt: at }
   const sessions = [lift, cardio]
   expect(cardioSessions(sessions).map((s) => s.id)).toEqual(['b'])
-  const tower = computeTower(sessions.filter((s) => s.finished).map((s) => s.date), goals, at + 2)
-  expect(tower.week.count).toBe(2)
-  expect(tower.week.done).toBe(true)
+  const tower = computeTower(towerDates(sessions), goals, at + 2)
+  expect(tower.week.count).toBe(1)
+  expect(tower.week.done).toBe(false)
 })
 
 it('cardio never stands in for a drop: the scheduled drop waits and its reminder still fires', () => {

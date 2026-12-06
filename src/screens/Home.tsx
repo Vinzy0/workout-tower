@@ -16,6 +16,7 @@ import {
   addWeeks,
   chillStreak,
   computeTower,
+  towerDates,
   goalAt,
   materialForHeight,
   materialForWeek,
@@ -58,7 +59,7 @@ export function Home() {
   const finished = useMemo(() => sessions?.filter((s) => s.finished) ?? [], [sessions])
   const draft = sessions?.find((s) => !s.finished)
   const tower = useMemo(
-    () => (sessions && goals ? computeTower(finished.map((s) => s.date), goals, now) : null),
+    () => (sessions && goals ? computeTower(towerDates(finished), goals, now) : null),
     [sessions, goals, finished, now],
   )
   const fx = useTowerFx(tower)
