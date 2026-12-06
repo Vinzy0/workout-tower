@@ -283,7 +283,7 @@ function SetEditor({
 
   const addSet = () => {
     haptics.tap()
-    onChange((e) => ({ ...e, sets: [...e.sets, nextSet(history, ex, e)] }))
+    onChange((e) => ({ ...e, sets: [...e.sets, nextSet(history, ex, e, unit)] }))
     setActive(entry.sets.length)
   }
   const removeSet = () => {

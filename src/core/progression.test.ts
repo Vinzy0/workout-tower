@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isPR, lastBest, recentSets, targetFor, workoutProgress } from './progression'
+import { coachAfter, coachNote, isCloseCall, isPR, lastBest, recentSets, targetFor, targetSet, workoutProgress } from './progression'
 import type { Session } from './types'
 import { snapWeight, toKg, weightValues } from './units'
 
@@ -142,5 +142,120 @@ describe('workoutProgress', () => {
     const last = session(1, [entry(squat, 15, 10), entry('lib-pull-up', 0, 10), entry('custom', 5, 10), entry('lib-renegade-row', 5, 8)])
     const done = session(2, [entry(squat, 15, 10), entry('lib-pull-up', 0, 9), entry('custom', 10, 10), entry('lib-renegade-row', 10, 8), entry('lib-plank-reps-seconds', 0, 45)])
     expect(workoutProgress(done, [last])).toEqual([{ exerciseId: squat, kind: 'matched' }, { exerciseId: 'lib-pull-up', kind: 'lower' }])
+  })
+})
+
+const runs = (...bests: [number, number][]) => bests.map(([w, r], i) => session(i + 1, [entry(squat, w, r)]))
+
+describe('targetSet', () => {
+  it('starts a new set at the primary target, snapped to the wheel in the current unit', () => {
+    expect(targetSet(runs([15, 10]), squat, 2.5, 'kg')).toEqual(set(15, 11))
+    expect(targetSet(runs([15, 12], [15, 12]), squat, 2.5, 'kg')).toEqual(set(17.5, 8))
+    expect(targetSet(runs([15, 10]), squat, 2.5, 'lb')).toEqual(set(toKg(32.5, 'lb'), 11))
+  })
+
+  it('is undefined the first time and for exercises without a range', () => {
+    expect(targetSet([], squat, 2.5, 'kg')).toBeUndefined()
+    expect(targetSet([session(1, [entry('custom', 10, 10)])], 'custom', 2.5, 'kg')).toBeUndefined()
+  })
+})
+
+describe('isCloseCall', () => {
+  it('is kind about one rep or one step down, not about bigger drops', () => {
+    expect(isCloseCall(set(15, 9), set(15, 10), 2.5)).toBe(true)
+    expect(isCloseCall(set(15, 8), set(15, 10), 2.5)).toBe(false)
+    expect(isCloseCall(set(12.5, 10), set(15, 10), 2.5)).toBe(true)
+    expect(isCloseCall(set(10, 10), set(15, 10), 2.5)).toBe(false)
+  })
+})
+
+describe('coachNote', () => {
+  it('says nothing while you keep moving or have too little history', () => {
+    expect(coachNote(runs([15, 10]), squat, 2.5)).toBeUndefined()
+    expect(coachNote(runs([15, 10], [15, 11], [15, 12], [17.5, 8]), squat, 2.5)).toBeUndefined()
+    expect(coachNote(runs([15, 10], [15, 10], [15, 10]), squat, 2.5)).toBeUndefined() // only 2 sessions without a beat
+    expect(coachNote(runs([15, 10], [15, 10], [15, 10], [15, 10]), 'custom', 2.5)).toBeUndefined()
+  })
+
+  it('calls out 3 sessions without beating the best, with the next rep or step to chase', () => {
+    expect(coachNote(runs([15, 10], [15, 10], [15, 9], [15, 10]), squat, 2.5)).toMatchObject({
+      kind: 'stuck',
+      text: "You haven't beaten 15 kg × 10 in 3 sessions. Push for 11 on your first set today.",
+    })
+    expect(coachNote(runs([15, 12], [15, 12], [15, 12], [15, 12]), squat, 2.5)?.text).toBe(
+      "You haven't beaten 15 kg × 12 in 3 sessions. Go for 17.5 kg × 8 today.",
+    )
+  })
+
+  it('asks to take back the next step when stuck below the best after a slide', () => {
+    expect(coachNote(runs([15, 10], [15, 10], [12.5, 10], [10, 10], [10, 11]), squat, 2.5)?.text).toBe(
+      "You haven't beaten 15 kg × 10 in 4 sessions. Take back 12.5 kg today, even for 8 reps.",
+    )
+  })
+
+  it('counts climbing back to a heavier in-range weight as moving, so a comeback is not a stall', () => {
+    expect(coachNote(runs([20, 10], [10, 10], [12.5, 10], [15, 10]), squat, 2.5)).toBeUndefined()
+  })
+
+  it('suggests about 10% lighter, rounded down to the step, after 5 stuck sessions', () => {
+    const note = coachNote(runs([15, 10], [15, 10], [15, 9], [15, 10], [15, 10], [15, 10]), squat, 2.5)
+    expect(note).toMatchObject({
+      kind: 'reset',
+      text: "You haven't beaten 15 kg × 10 in 5 sessions. Drop to 12.5 kg and climb back. You'll pass 15 kg within a few weeks.",
+    })
+    expect(coachNote(runs([17.5, 10], [17.5, 10], [17.5, 10], [17.5, 10], [17.5, 10], [17.5, 10]), squat, 2.5)?.text).toContain('Drop to 15 kg')
+  })
+
+  it('points at the easier variant when there is no load to drop', () => {
+    const pullups = [1, 2, 3, 4, 5, 6].map((d) => session(d, [entry('lib-pull-up', 0, 6)]))
+    expect(coachNote(pullups, 'lib-pull-up', 2.5)?.text).toBe(
+      "You haven't beaten 0 kg × 6 in 5 sessions. Make it easier for a few sessions: Slow 5 s lowering only (negatives). Then climb back.",
+    )
+  })
+
+  it('calls out a slide first, even over a long stall', () => {
+    const slide = runs([20, 10], [20, 10], [20, 10], [20, 10], [17.5, 10], [15, 10])
+    expect(coachNote(slide, squat, 2.5)).toEqual({
+      kind: 'sliding',
+      text: "You've dropped from 20 kg to 15 kg. Take back 17.5 kg today, even for 8 reps.",
+    })
+    expect(coachNote(runs([20, 10], [17.5, 10], [17.5, 10]), squat, 2.5)).toBeUndefined()
+  })
+
+  it('uses the caller formatting, seconds for plank, and "next time" wording', () => {
+    const planks = [1, 2, 3, 4].map((d) => session(d, [entry('lib-plank-reps-seconds', 0, 45)]))
+    const fmt = (kg: number) => (kg === 0 ? 'BW' : `+${kg} kg`)
+    expect(coachNote(planks, 'lib-plank-reps-seconds', 2.5, fmt, 'next time')?.text).toBe(
+      "You haven't beaten BW × 45 in 3 sessions. Push for 46 seconds on your first set next time.",
+    )
+  })
+})
+
+describe('coachAfter', () => {
+  const stuck = runs([15, 10], [15, 10], [15, 10], [15, 10])
+
+  it('celebrates a broken stall or a stopped slide', () => {
+    expect(coachAfter(session(9, [entry(squat, 15, 11)]), stuck, squat, 2.5)).toEqual({
+      kind: 'broken',
+      text: 'Stall broken! You beat your best today. Keep climbing.',
+    })
+    expect(coachAfter(session(9, [entry(squat, 17.5, 8)]), runs([20, 10], [17.5, 10], [15, 10]), squat, 2.5)?.kind).toBe('broken')
+  })
+
+  it('evaluates with today included, speaking about next time, and ignores the stored copy of today', () => {
+    const today = session(9, [entry(squat, 15, 10)])
+    expect(coachAfter(today, [...stuck, today], squat, 2.5)).toEqual({
+      kind: 'stuck',
+      text: "You haven't beaten 15 kg × 10 in 4 sessions. Push for 11 on your first set next time.",
+    })
+    expect(coachAfter(session(9, [entry(squat, 15, 11)]), runs([15, 10]), squat, 2.5)).toBeUndefined()
+  })
+
+  it('cheers a PR over last session even while still under the all-time best', () => {
+    const history = runs([15, 10], [12.5, 10], [12.5, 10], [10, 10])
+    expect(coachAfter(session(9, [entry(squat, 10, 11)]), history, squat, 2.5)).toEqual({
+      kind: 'broken',
+      text: 'Up on last time, nice. Keep climbing toward your best, 15 kg × 10.',
+    })
   })
 })

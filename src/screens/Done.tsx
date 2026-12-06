@@ -6,9 +6,9 @@ import { useNavigate, useParams } from 'react-router'
 import { autoBackup } from '../backup'
 import { BattlePlayback } from '../components/BattlePlayback'
 import { Confetti } from '../components/Confetti'
+import { ExerciseRecap } from '../components/ExerciseRecap'
 import { toast } from '../components/toast'
 import { dropOutcome, outcomeLine } from '../core/drops'
-import { libraryExercise } from '../core/library'
 import { workoutProgress } from '../core/progression'
 import { performed } from '../core/stats'
 import { computeTower } from '../core/tower'
@@ -145,26 +145,19 @@ export function Done() {
           </div>
         </div>
 
-        {progress.length > 0 && (
+        {done.length > 0 && (
           <div className="stagger mt-3 w-full space-y-1.5 text-left">
-            {progress.map((p) => {
-              const name = byId.get(p.exerciseId)?.name ?? libraryExercise(p.exerciseId)?.name ?? 'Exercise'
-              const gain = p.kind === 'pr' ? fmtNum(toDisplay(p.weightGain, unit)) : ''
-              return (
-                <div key={p.exerciseId} className="row flex items-center justify-between gap-3 px-3.5 py-2.5">
-                  <span className="min-w-0 truncate text-sm font-extrabold">{name}</span>
-                  {p.kind === 'pr' ? (
-                    <span className="chip tabular shrink-0 bg-healthy">
-                      {p.weightGain > 0 && gain !== '0' ? `PR +${gain} ${unit}` : 'PR'}
-                    </span>
-                  ) : (
-                    <span className="shrink-0 text-xs font-bold text-muted">
-                      {p.kind === 'matched' ? 'Held the line' : 'Bad day, still showed up'}
-                    </span>
-                  )}
-                </div>
-              )
-            })}
+            {done.map((e) => (
+              <ExerciseRecap
+                key={e.exerciseId}
+                entry={e}
+                session={s}
+                sessions={sessions}
+                ex={byId.get(e.exerciseId)}
+                unit={unit}
+                progress={progress.find((p) => p.exerciseId === e.exerciseId)}
+              />
+            ))}
           </div>
         )}
 

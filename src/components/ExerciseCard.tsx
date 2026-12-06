@@ -4,6 +4,7 @@ import { recentSets, targetFor } from '../core/progression'
 import type { Exercise, Session, SetEntry, Unit } from '../core/types'
 import { fmtWeight, repUnitOf, snapWeight, toDisplay, toKg } from '../core/units'
 import { daysAgo } from '../data'
+import { CoachNote } from './CoachNote'
 import { ExTile } from './ExerciseIcon'
 
 export function ExerciseCard({ id, ex, sessions, unit, sets }: {
@@ -53,6 +54,7 @@ export function ExerciseCard({ id, ex, sessions, unit, sets }: {
           <p className="font-extrabold text-text">Target: {targetText(choices[0])} <span className="font-semibold text-muted">or</span> {targetText(choices[1])}</p>
         )}
       </div>
+      <CoachNote id={id} ex={exercise} sessions={sessions} unit={unit} />
       {(lib?.easier || lib?.video) && (
         <div className="flex flex-wrap items-center gap-x-3 text-xs font-semibold">
           {lib.easier && <p className="text-muted">Easier: {lib.easier}</p>}
