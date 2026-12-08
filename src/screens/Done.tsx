@@ -1,15 +1,16 @@
-import { Camera, Check, ImageSquare } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Camera, Check, ImageSquare } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { autoBackup } from '../backup'
+import { reopenSession } from '../data'
 import { BattlePlayback } from '../components/BattlePlayback'
 import { Confetti } from '../components/Confetti'
 import { ExerciseRecap } from '../components/ExerciseRecap'
 import { CountUp, FillBar } from '../components/juice'
 import { toast } from '../components/toast'
-import { dropOutcome, outcomeLine } from '../core/drops'
+import { dropOutcome, outcomeLine, reopenable } from '../core/drops'
 import { workoutProgress } from '../core/progression'
 import { performed } from '../core/stats'
 import { computeTower, towerDates } from '../core/tower'
@@ -66,6 +67,8 @@ export function Done() {
   const volume = done.reduce((v, e) => v + e.sets.reduce((a, x) => a + x.weight * x.reps, 0), 0)
   const minutes = s.startedAt ? Math.max(1, Math.round((s.date - s.startedAt) / 60000)) : null
   const { week, height } = tower
+  // Undo an accidental Finish (an hour, or all day for a drop ended early).
+  const canReopen = reopenable(sessions, drop ? [drop] : [], Date.now())?.id === s.id
 
   const shoot = async (from: 'camera' | 'library') => {
     const raw = await pickPhoto(from)
@@ -114,6 +117,18 @@ export function Done() {
           </p>
         )}
         {out && !out.cleared && <p className="mt-3 text-sm font-bold text-muted">{outcomeLine(out)}</p>}
+        {canReopen && (
+          <button
+            onClick={async () => {
+              haptics.tap()
+              await reopenSession(s.id)
+              nav(`/workout/${s.id}`, { replace: true })
+            }}
+            className="btn-soft pill mt-3"
+          >
+            <ArrowCounterClockwise size={15} weight="bold" aria-hidden /> Not done? Reopen it
+          </button>
+        )}
 
         {out?.cleared && battle && (
           <div className="mt-4 w-full">
@@ -179,25 +194,19 @@ export function Done() {
               </button>
             </motion.div>
           ) : (
-            <>
-              <button
-                disabled={busy}
-                onClick={() => shoot('camera')}
-                className="chunky flex w-full flex-col items-center gap-2 rounded-3xl bg-people py-7 text-on-pastel [--lip:#8db0e6]"
-              >
-                <Camera size={40} weight="duotone" />
-                <span className="font-display text-xl font-black">{busy ? 'Saving…' : 'Take a photo'}</span>
-                <span className="text-sm font-semibold opacity-75">Saves to your History calendar</span>
+            <div className="flex justify-center gap-2">
+              <button disabled={busy} onClick={() => shoot('camera')} className="btn-soft pill">
+                <Camera size={15} weight="bold" aria-hidden /> {busy ? 'Saving…' : 'Add a photo'}
               </button>
-              <button onClick={() => shoot('library')} className="btn-soft mt-3 h-11 text-sm">
-                <ImageSquare size={16} /> Pick from gallery instead
+              <button disabled={busy} onClick={() => shoot('library')} className="btn-soft pill">
+                <ImageSquare size={15} weight="bold" aria-hidden /> From gallery
               </button>
-            </>
+            </div>
           )}
         </div>
       </div>
       <button onClick={() => nav('/', { replace: true })} className="btn-primary chunky mt-3 h-14 w-full shrink-0 text-base">
-        {photo ? 'Continue' : 'Skip photo'}
+        Continue
       </button>
     </div>
   )

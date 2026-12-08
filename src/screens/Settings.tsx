@@ -94,7 +94,7 @@ export function SettingsSections() {
       <SeasonSection settings={settings} />
 
       <Section title="Delete all data" hint="Removes every workout, photo, your tower and profile from this app. Backup files in Documents/Tower are not touched.">
-        <button onClick={deleteEverything} className="row press h-12 w-full font-extrabold text-error">
+        <button onClick={deleteEverything} className="btn-soft pill btn-danger">
           Delete all data…
         </button>
       </Section>

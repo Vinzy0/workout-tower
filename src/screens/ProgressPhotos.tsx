@@ -12,7 +12,7 @@ import { storage } from '../platform/storage'
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const monthLabel = (id: string) => monthFormat.format(new Date(`${id.slice(-7)}-01T00:00:00Z`))
-const linkButton = 'btn-soft min-h-11 text-sm focus-visible:outline-2 motion-reduce:active:transform-none'
+const linkButton = 'btn-soft pill focus-visible:outline-2 motion-reduce:active:transform-none'
 
 function useProgressCamera() {
   const [busy, setBusy] = useState(false)
@@ -85,7 +85,7 @@ function MonthlyPhotoPrompt({ month }: { month: string }) {
         >
           {busy ? 'Taking photo…' : 'Take photo'}
         </button>
-        <button type="button" className={`${linkButton} h-11`} disabled={busy || skipping} onClick={skip}>
+        <button type="button" className={linkButton} disabled={busy || skipping} onClick={skip}>
           Skip this month
         </button>
       </div>

@@ -155,6 +155,31 @@ export function finishSession(s: Session) {
   return storage.putFinishedSession({ ...s, finished: true, startedAt: s.date, date: Date.now() })
 }
 
+/**
+ * Undoes Finish: the workout goes back in progress with everything logged, and its drop is open again.
+ * An untouched drop or workout in progress is discarded first (one open workout at a time).
+ */
+export async function reopenSession(id: string) {
+  const s = await storage.getSession(id)
+  if (!s?.finished || s.deleted) return
+  await discardUnfinished()
+  const { startedAt, ...rest } = s
+  await storage.putSession({ ...rest, finished: false, date: startedAt ?? s.date })
+  const drop = s.dropId ? await storage.getDrop(s.dropId) : undefined
+  if (drop && !drop.deleted) {
+    const { clearedAt: _cleared, partial: _partial, prs: _prs, ...open } = drop
+    await storage.putDrop(open)
+  }
+}
+
+/** Swaps one exercise of a drop for another (see swapOptions). Returns the new exercise record. */
+export async function swapInDrop(dropId: string, fromId: string, toId: string): Promise<Exercise | undefined> {
+  const [drop, ex] = await Promise.all([storage.getDrop(dropId), ensureExercise(toId)])
+  if (!drop || !ex) return
+  await storage.putDrop({ ...drop, exerciseIds: drop.exerciseIds.map((id) => (id === fromId ? toId : id)) })
+  return ex
+}
+
 export function daysAgo(t: number, now = Date.now()): string {
   const a = new Date(t)
   const b = new Date(now)

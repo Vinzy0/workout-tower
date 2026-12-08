@@ -1,5 +1,5 @@
 import { ask } from '../components/ask'
-import { Barbell, CaretDown, Check, Crosshair, Cube, Flag, Package, PencilSimple, Plus, ShieldCheck, SneakerMove, type Icon } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Barbell, CaretDown, Check, Crosshair, Cube, Flag, Package, PencilSimple, Plus, ShieldCheck, SneakerMove, type Icon } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
@@ -9,7 +9,7 @@ import { ExTile } from '../components/ExerciseIcon'
 import { FocusSheet } from '../components/FocusSheet'
 import { Sheet } from '../components/Sheet'
 import { toast } from '../components/toast'
-import { countdown, dayStart, deriveBag, dropHeadline, dropStatus, focusOptions, isoDate, scheduleFor, type DropStatus } from '../core/drops'
+import { countdown, dayStart, deriveBag, dropHeadline, dropStatus, focusOptions, isoDate, reopenable, scheduleFor, type DropStatus } from '../core/drops'
 import { goalOf, modeOf, MUSCLE_LABEL } from '../core/muscles'
 import { monthKey } from '../core/progressPhotos'
 import {
@@ -28,7 +28,7 @@ import {
   type TowerState,
 } from '../core/tower'
 import type { DropKind, Muscle, Session } from '../core/types'
-import { cancelDrop, createPreset, daysAgo, discardUnfinished, openDrop, startSession } from '../data'
+import { cancelDrop, createPreset, daysAgo, discardUnfinished, openDrop, reopenSession, startSession } from '../data'
 import { haptics } from '../platform/haptics'
 import { notifications } from '../platform/notifications'
 import { storage } from '../platform/storage'
@@ -92,6 +92,7 @@ export function Home() {
   const status = dropStatus(drops, days, goalAt(goals, ws), now, ws)
   const openD = status.kind === 'open' ? status.drop : undefined
   const freeDraft = draft && !draft.dropId
+  const reopen = sessions && reopenable(sessions, drops, now)
   const DISCARD = 'Discard your unfinished workout and start this one?'
   const today = isoDate(now)
   const upcoming = status.kind === 'next' || status.kind === 'cleared' ? status.next : undefined
@@ -182,6 +183,19 @@ export function Home() {
       <TowerView tower={tower} fx={reduce ? null : fx} />
 
       <div className="shrink-0 px-5 pt-4 pb-2">
+        {reopen && (
+          <button
+            onClick={async () => {
+              if ((openD || draft) && !(await ask('Replace the drop you just opened with your earlier workout?', 'Reopen', false))) return
+              haptics.tap()
+              await reopenSession(reopen.id)
+              nav(`/workout/${reopen.id}`)
+            }}
+            className="btn-soft pill mx-auto mb-3 flex"
+          >
+            <ArrowCounterClockwise size={15} weight="bold" aria-hidden /> Ended by accident? Reopen it
+          </button>
+        )}
         {status.kind === 'open' || status.kind === 'waiting' ? (
           <CrateTile
             status={status}
@@ -327,7 +341,7 @@ function CrateTile({ status, draft, onOpen, onCancel }: {
         {status.bonus && <span className="chip bg-attention-chip">Bonus</span>}
       </button>
       {drop && (
-        <button onClick={onCancel} className={`btn-soft my-auto mr-3 shrink-0 px-3 text-sm ${summoned ? '' : 'btn-ink'}`}>
+        <button onClick={onCancel} className={`btn-soft pill my-auto mr-3 shrink-0 ${summoned ? '' : 'btn-ink'}`}>
           {summoned ? 'Unsummon' : 'Cancel'}
         </button>
       )}
