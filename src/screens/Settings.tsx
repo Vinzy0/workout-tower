@@ -181,7 +181,7 @@ function NotificationSettings({ settings }: { settings: Settings }) {
             type="button"
             onClick={enable}
             disabled={requesting}
-            className="press min-h-11 rounded-xl px-2 text-sm font-extrabold underline underline-offset-3 hover:bg-surface-hover disabled:opacity-50"
+            className="btn-soft my-1.5 text-sm"
           >
             {requesting ? 'Requesting…' : 'Enable notifications'}
           </button>

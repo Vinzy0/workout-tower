@@ -75,8 +75,10 @@ export function Workout() {
     nav('/', { replace: true })
   }
 
-  const entry = s.entries.find((e) => e.exerciseId === sel)
-  const ex = sel ? byId.get(sel) : undefined
+  // Open on the first unfinished exercise instead of an empty screen.
+  const current = sel ?? (s.entries.find((e) => !e.done) ?? s.entries[0])?.exerciseId ?? null
+  const entry = s.entries.find((e) => e.exerciseId === current)
+  const ex = current ? byId.get(current) : undefined
   const pct = s.entries.length ? (doneCount / s.entries.length) * 100 : 0
   const bottom = picker !== 'side'
   const pick = (id: string) => {
@@ -131,11 +133,11 @@ export function Workout() {
       {bottom ? (
         <>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2">{editor}</div>
-          <ExercisePicker axis="x" entries={s.entries} byId={byId} selected={sel} onSelect={pick} />
+          <ExercisePicker axis="x" entries={s.entries} byId={byId} selected={current} onSelect={pick} />
         </>
       ) : (
         <div className="flex min-h-0 flex-1 pt-2">
-          <ExercisePicker axis="y" entries={s.entries} byId={byId} selected={sel} onSelect={pick} />
+          <ExercisePicker axis="y" entries={s.entries} byId={byId} selected={current} onSelect={pick} />
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto pr-4 pl-1">{editor}</div>
         </div>
       )}
@@ -146,10 +148,10 @@ export function Workout() {
         </button>
         <button
           onClick={() => {
-            toast(s.dropId ? 'Saved. Resume from Home.' : 'Saved. Resume from Free workout.')
+            toast(s.dropId ? 'Saved. Resume from Home.' : 'Saved. Resume from Workouts on Home.')
             nav('/')
           }}
-          className="h-9 w-full text-sm font-semibold text-muted"
+          className="btn-soft mt-1 h-11 w-full text-sm text-muted"
         >
           Leave and keep draft
         </button>
@@ -316,7 +318,7 @@ function SetEditor({
           <div className="mb-1.5 flex items-baseline justify-between">
             <span className="text-sm font-black">Set {a + 1}</span>
             {entry.sets.length > 1 && (
-              <button onClick={removeSet} className="text-xs font-bold text-muted underline underline-offset-[3px]">
+              <button onClick={removeSet} className="btn-soft min-h-8 px-3 text-xs text-muted">
                 Remove set
               </button>
             )}

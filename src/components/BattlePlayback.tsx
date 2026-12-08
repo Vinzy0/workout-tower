@@ -260,7 +260,7 @@ function BattleArena({
                 e.stopPropagation()
                 skip()
               }}
-              className="press text-xs font-bold text-muted underline underline-offset-2"
+              className="btn-soft min-h-8 px-3 text-xs text-muted"
             >
               Tap to skip
             </button>
@@ -357,7 +357,7 @@ function BattleArena({
                         trainNow()
                       }}
                       className={secondaryTrainingAction
-                        ? 'press inline-flex min-h-11 items-center px-3 text-sm font-bold underline underline-offset-3 disabled:opacity-50'
+                        ? 'btn-soft mt-2 min-h-11 text-sm'
                         : 'chunky mt-2.5 inline-flex min-h-11 items-center justify-center rounded-xl bg-attention px-5 text-sm font-black text-on-pastel [--lip:#d9be55]'}
                     >
                       Train it now

@@ -144,7 +144,7 @@ export function DropReveal() {
           </motion.div>
           <div className="mt-8 text-center">
             <p className="font-display text-lg font-black">{phase === 'idle' ? 'Tap the crate' : 'Tap again'}</p>
-            <button className="press min-h-11 text-xs font-semibold text-muted underline underline-offset-2" onClick={() => setPhase('end')}>
+            <button className="btn-soft mt-3 text-sm text-muted" onClick={() => setPhase('end')}>
               Skip reveal
             </button>
           </div>
@@ -194,18 +194,18 @@ export function DropReveal() {
       )}
 
       {phase === 'cards' && (
-        <button className="press mt-3 h-14 w-full shrink-0 text-sm font-bold text-muted underline underline-offset-2" onClick={() => setPhase('end')}>
+        <button className="btn-soft mt-3 h-14 w-full shrink-0 text-sm text-muted" onClick={() => setPhase('end')}>
           Skip reveal
         </button>
       )}
 
       {phase === 'end' && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="shrink-0">
-          <button disabled={busy} onClick={start} className="btn-primary chunky mt-3 h-14 w-full text-base">
-            Start
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="mt-3 flex shrink-0 items-start gap-2">
+          <button disabled={busy} onClick={cancel} className="btn-soft h-14 px-5 text-base">
+            Cancel
           </button>
-          <button disabled={busy} onClick={cancel} className="press h-11 w-full text-sm font-extrabold text-muted underline underline-offset-[3px]">
-            Cancel drop
+          <button disabled={busy} onClick={start} className="btn-primary chunky h-14 flex-1 text-base">
+            Start
           </button>
         </motion.div>
       )}

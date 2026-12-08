@@ -208,7 +208,7 @@ function ExerciseRow({
               format={(e) => EQUIPMENT_LABEL[e]}
             />
           </div>
-          <button onClick={onRemove} className="press text-sm text-error underline underline-offset-[3px]">
+          <button onClick={onRemove} className="btn-soft btn-danger text-sm">
             Remove from workout
           </button>
         </motion.div>

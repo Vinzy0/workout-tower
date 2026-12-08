@@ -12,7 +12,7 @@ import { storage } from '../platform/storage'
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const monthLabel = (id: string) => monthFormat.format(new Date(`${id.slice(-7)}-01T00:00:00Z`))
-const linkButton = 'press min-h-11 rounded-lg font-extrabold underline underline-offset-3 focus-visible:outline-2 motion-reduce:active:transform-none'
+const linkButton = 'btn-soft min-h-11 text-sm focus-visible:outline-2 motion-reduce:active:transform-none'
 
 function useProgressCamera() {
   const [busy, setBusy] = useState(false)
@@ -90,7 +90,7 @@ export function MonthlyPhotoButton({ month }: { month: string }) {
         >
           {busy ? 'Taking photo…' : 'Take photo'}
         </button>
-        <button type="button" className={`${linkButton} mb-2 w-full text-sm text-muted disabled:opacity-60`} disabled={busy || skipping} onClick={skip}>
+        <button type="button" className={`${linkButton} mt-2 mb-2 h-12 w-full text-muted`} disabled={busy || skipping} onClick={skip}>
           Skip this month
         </button>
         {error && <p role="status" className="pb-2 text-sm font-bold text-error">{error}</p>}
@@ -169,7 +169,7 @@ export function ProgressPhotos() {
         ))}
       </div>
       {selection.length === 1 && (
-        <button type="button" onClick={() => setViewedAt(Date.now())} className={`${linkButton} mt-1 px-2 hover:bg-surface-hover`}>
+        <button type="button" onClick={() => setViewedAt(Date.now())} className={`${linkButton} mt-1`}>
           View {monthLabel(selection[0])} photo
         </button>
       )}
@@ -262,13 +262,13 @@ function ProgressPhoto({ id, busy, onDelete, onRetake }: {
       </figure>
       <div className="flex flex-wrap justify-center gap-x-2 text-sm">
         {onRetake && (
-          <button type="button" className={`${linkButton} px-2 hover:bg-surface-hover disabled:opacity-60`} disabled={busy} onClick={onRetake}>
+          <button type="button" className={linkButton} disabled={busy} onClick={onRetake}>
             {busy ? 'Taking photo…' : 'Retake'}
           </button>
         )}
         <button
           type="button"
-          className={`${linkButton} inline-flex items-center gap-1 px-2 text-error hover:bg-surface-hover disabled:opacity-60`}
+          className={`${linkButton} btn-danger gap-1`}
           disabled={busy}
           aria-label={`Delete ${month} photo`}
           onClick={onDelete}

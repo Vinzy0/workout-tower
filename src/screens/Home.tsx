@@ -1,8 +1,8 @@
 import { ask } from '../components/ask'
-import { Check, Cube, Flag, Package, PencilSimple, Plus, ShieldCheck, SneakerMove } from '@phosphor-icons/react'
+import { Barbell, Check, Crosshair, Cube, Flag, Package, PencilSimple, Plus, ShieldCheck, SneakerMove, type Icon } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
 import { Navigate, useNavigate } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { ExTile } from '../components/ExerciseIcon'
@@ -159,11 +159,11 @@ export function Home() {
             className="mt-2 rounded-[18px] bg-attention p-4 text-on-pastel"
           >
             <div className="font-display text-lg font-black">{clean} clean weeks. Ready for Steady?</div>
-            <div className="mt-1 flex gap-5 text-sm font-extrabold">
-              <button onClick={() => answerNudge(true)} className="press underline underline-offset-[3px]">
-                Switch
+            <div className="mt-3 flex gap-2 text-sm">
+              <button onClick={() => answerNudge(true)} className="btn-soft btn-ink">
+                Switch to Steady
               </button>
-              <button onClick={() => answerNudge(false)} className="press underline underline-offset-[3px] opacity-80">
+              <button onClick={() => answerNudge(false)} className="btn-soft btn-ink">
                 Not now
               </button>
             </div>
@@ -195,33 +195,11 @@ export function Home() {
             Summon a drop
           </button>
         )}
-        <div className="flex flex-wrap justify-center gap-x-4 text-sm font-extrabold text-muted">
-          {status.kind === 'waiting' && <TextButton onClick={() => newDrop('summon')}>Summon a drop</TextButton>}
-          <TextButton
-            onClick={() => {
-              haptics.tap()
-              setFocusOpen(true)
-            }}
-          >
-            Focus
-          </TextButton>
-          <TextButton
-            onClick={() => {
-              haptics.tap()
-              setStartOpen(true)
-            }}
-          >
-            {freeDraft ? 'Resume free workout' : 'Free workout'}
-          </TextButton>
-          <TextButton
-            onClick={() => {
-              haptics.tap()
-              nav('/cardio')
-            }}
-          >
-            <SneakerMove size={16} weight="bold" className="hop mr-1 inline align-[-2px]" aria-hidden />
-            Cardio
-          </TextButton>
+        <div className={`mt-1 mb-1 grid gap-2 ${status.kind === 'waiting' ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          {status.kind === 'waiting' && <ActionButton icon={Cube} label="Summon" onClick={() => newDrop('summon')} />}
+          <ActionButton icon={Crosshair} label="Focus" onClick={() => setFocusOpen(true)} />
+          <ActionButton icon={Barbell} label={freeDraft ? 'Resume' : 'Workouts'} onClick={() => setStartOpen(true)} />
+          <ActionButton icon={SneakerMove} label="Cardio" onClick={() => nav('/cardio')} />
         </div>
       </div>
 
@@ -235,7 +213,7 @@ export function Home() {
         }}
       />
 
-      <Sheet open={startOpen} onClose={() => setStartOpen(false)} title="Free workout">
+      <Sheet open={startOpen} onClose={() => setStartOpen(false)} title="Workouts">
         <div className="stagger min-h-0 space-y-2 overflow-y-auto pb-2">
           {freeDraft && (
             <button onClick={() => nav(`/workout/${draft.id}`)} className="chunky w-full rounded-[18px] bg-attention [--lip:#d9be55] p-4 text-left text-on-pastel">
@@ -285,11 +263,21 @@ export function Home() {
   )
 }
 
-const TextButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
-  <button onClick={onClick} className="press h-10 underline underline-offset-[3px]">
-    {children}
-  </button>
-)
+/** A quiet secondary action under the main one: icon over a short label. */
+function ActionButton({ icon: Icon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={() => {
+        haptics.tap()
+        onClick()
+      }}
+      className="btn-soft h-14 flex-col gap-0.5 px-1 text-xs text-muted"
+    >
+      <Icon size={20} weight="bold" className="hop text-text" aria-hidden />
+      {label}
+    </button>
+  )
+}
 
 /** Live "4h 12m 05s" until `to`; calls onDone once it passes so Home re-reads the drop status. */
 function Countdown({ to, onDone }: { to: number; onDone: () => void }) {
@@ -340,7 +328,7 @@ function CrateTile({ status, draft, onOpen, onCancel }: {
         {status.bonus && <span className="chip bg-attention-chip">Bonus</span>}
       </button>
       {drop && (
-        <button onClick={onCancel} className="shrink-0 px-4 text-sm font-extrabold underline underline-offset-[3px] opacity-80">
+        <button onClick={onCancel} className={`btn-soft my-auto mr-3 shrink-0 text-sm ${summoned ? '' : 'btn-ink'}`}>
           Cancel
         </button>
       )}
