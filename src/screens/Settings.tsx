@@ -33,7 +33,9 @@ export function SettingsSections() {
   return (
     <div className="space-y-6">
       <ProgressPhotos />
-      <SeasonSection settings={settings} />
+      {/* Backup first: it is what keeps workouts safe across reinstalls. */}
+      <BackupSection />
+      {auth.available && <DriveSection />}
       <Section title="Mode" hint={`${MODE_NOTE[modeOf(next)]}.${next !== cur ? ' Starts Monday.' : ''}`}>
         <Segmented options={MODES} value={modeOf(next)} format={(m) => MODE_LABEL[m]} onChange={(m) => goalOf(m) !== next && storage.setGoal(goalOf(m))} />
       </Section>
@@ -89,9 +91,7 @@ export function SettingsSections() {
         />
       </Section>
 
-      {auth.available && <DriveSection />}
-
-      <BackupSection />
+      <SeasonSection settings={settings} />
 
       <Section title="Delete all data" hint="Removes every workout, photo, your tower and profile from this app. Backup files in Documents/Tower are not touched.">
         <button onClick={deleteEverything} className="row press h-12 w-full font-extrabold text-error">
@@ -174,6 +174,18 @@ function NotificationSettings({ settings }: { settings: Settings }) {
           className="tabular min-h-11 rounded-xl bg-surface-hover px-2 focus-visible:outline-2 focus-visible:outline-text"
         />
       </label>
+      <div className="mt-2">
+        <Segmented
+          options={['Lots', 'Drops only'] as const}
+          value={settings.reminders === 'drops' ? 'Drops only' : 'Lots'}
+          onChange={(v) => storage.putSettings({ ...settings, reminders: v === 'Lots' ? 'lots' : 'drops' })}
+        />
+        <p className="mt-1.5 text-xs font-semibold text-muted">
+          {settings.reminders === 'drops'
+            ? 'One reminder when a drop lands.'
+            : 'Drop follow-ups through the day, weekly pace, and a nudge after 2 days off.'}
+        </p>
+      </div>
       {granted === false && (
         <div className="row mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5">
           <p className="text-sm font-bold text-muted">Notifications are off</p>
@@ -181,7 +193,7 @@ function NotificationSettings({ settings }: { settings: Settings }) {
             type="button"
             onClick={enable}
             disabled={requesting}
-            className="press min-h-11 rounded-xl px-2 text-sm font-extrabold underline underline-offset-3 hover:bg-surface-hover disabled:opacity-50"
+            className="btn-soft my-1.5 text-sm"
           >
             {requesting ? 'Requesting…' : 'Enable notifications'}
           </button>

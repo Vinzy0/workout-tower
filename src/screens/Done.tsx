@@ -97,7 +97,7 @@ export function Done() {
         >
           <Check size={44} weight="bold" />
         </motion.div>
-        <h1 className="mt-5 text-[34px] leading-tight">Workout done!</h1>
+        <h1 className="mt-5 text-[34px] leading-tight">Workout done</h1>
         <p className="font-bold text-muted">
           {s.dropId ? 'Drop' : (preset?.name ?? 'Workout')} · {new Date(s.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
         </p>
@@ -145,7 +145,7 @@ export function Done() {
 
         <div className="row mt-2 w-full p-3 text-left">
           <div className="mb-2 flex justify-between text-sm font-extrabold">
-            <span>{week.done ? `Block stacked! Week ${height} streak` : `${week.goal - week.count} more this week`}</span>
+            <span>{week.done ? `Block stacked · week ${height} streak` : `${week.goal - week.count} more this week`}</span>
             <span className="tabular text-muted">
               {week.count}/{week.goal}
             </span>
@@ -189,7 +189,7 @@ export function Done() {
                 <span className="font-display text-xl font-black">{busy ? 'Saving…' : 'Take a photo'}</span>
                 <span className="text-sm font-semibold opacity-75">Saves to your History calendar</span>
               </button>
-              <button onClick={() => shoot('library')} className="mt-1 inline-flex h-10 items-center gap-1.5 text-sm font-bold text-muted">
+              <button onClick={() => shoot('library')} className="btn-soft mt-3 h-11 text-sm">
                 <ImageSquare size={16} /> Pick from gallery instead
               </button>
             </>

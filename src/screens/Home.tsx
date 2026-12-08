@@ -1,16 +1,16 @@
 import { ask } from '../components/ask'
-import { Check, Flag, Package, PencilSimple, Plus, ShieldCheck, SneakerMove } from '@phosphor-icons/react'
+import { Barbell, CaretDown, Check, Crosshair, Cube, Flag, Package, PencilSimple, Plus, ShieldCheck, SneakerMove, type Icon } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
 import { Navigate, useNavigate } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { ExTile } from '../components/ExerciseIcon'
 import { FocusSheet } from '../components/FocusSheet'
 import { Sheet } from '../components/Sheet'
 import { toast } from '../components/toast'
-import { deriveBag, dropHeadline, dropStatus, focusOptions, nextDropLine, scheduleFor, type DropStatus } from '../core/drops'
-import { goalOf, modeOf } from '../core/muscles'
+import { countdown, dayStart, deriveBag, dropHeadline, dropStatus, focusOptions, isoDate, scheduleFor, type DropStatus } from '../core/drops'
+import { goalOf, modeOf, MUSCLE_LABEL } from '../core/muscles'
 import { monthKey } from '../core/progressPhotos'
 import {
   addWeeks,
@@ -28,11 +28,12 @@ import {
   type TowerState,
 } from '../core/tower'
 import type { DropKind, Muscle, Session } from '../core/types'
-import { createPreset, daysAgo, discardUnfinished, openDrop, startSession } from '../data'
+import { cancelDrop, createPreset, daysAgo, discardUnfinished, openDrop, startSession } from '../data'
 import { haptics } from '../platform/haptics'
+import { notifications } from '../platform/notifications'
 import { storage } from '../platform/storage'
 import { getDriveState } from '../sync'
-import { MonthlyPhotoTile } from './ProgressPhotos'
+import { useMonthlyPhotoDue } from './ProgressPhotos'
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -50,6 +51,7 @@ export function Home() {
   const settings = useLiveQuery(storage.getSettings)
   // An installed PWA resumes from memory, so refresh "now" when it comes back (week rollover).
   const [now, setNow] = useState(Date.now)
+  useEffect(() => void notifications.askOnce(), [])
   useEffect(() => {
     const wake = () => document.visibilityState === 'visible' && setNow(Date.now())
     document.addEventListener('visibilitychange', wake)
@@ -63,6 +65,7 @@ export function Home() {
     [sessions, goals, finished, now],
   )
   const fx = useTowerFx(tower)
+  const photoDue = useMonthlyPhotoDue(monthKey(now))
   const reduce = useReducedMotion()
 
   if (!tower || !goals || !presets || !exercises) return null
@@ -70,8 +73,7 @@ export function Home() {
   const seed = settings?.dropSeed
   if (!drops || !seed) return null // the seed is created on launch (storage.ensureDropSeed)
   const exById = new Map(exercises.map((e) => [e.id, e]))
-  const month = monthKey(now)
-  const { height, shields, cracked, week } = tower
+  const { shields, cracked, week } = tower
   const lastDone = (presetId: string) => finished.findLast((s) => s.presetId === presetId)?.date
   const clean = chillStreak(tower, goals)
   const nudge = settings && clean >= 4 && modeOf(goalAt(goals, nextMonday(now))) === 'chill' && now >= (settings.chillNudgeHiddenUntil ?? 0)
@@ -91,6 +93,21 @@ export function Home() {
   const openD = status.kind === 'open' ? status.drop : undefined
   const freeDraft = draft && !draft.dropId
   const DISCARD = 'Discard your unfinished workout and start this one?'
+  const today = isoDate(now)
+  const upcoming = status.kind === 'next' || status.kind === 'cleared' ? status.next : undefined
+  const timer =
+    status.kind === 'waiting'
+      ? { label: 'Expires in', to: dayStart(today, 1) }
+      : upcoming
+        ? { label: status.kind === 'next' ? 'In' : 'Next drop in', to: dayStart(upcoming) }
+        : undefined
+
+  const cancel = async () => {
+    if (!openD) return
+    haptics.tap()
+    const undo = await cancelDrop(openD.id)
+    toast(openD.kind === 'scheduled' ? 'Drop cancelled' : 'Drop unsummoned', 5000, { label: 'Undo', onClick: () => void undo() })
+  }
 
   const start = async (presetId: string) => {
     if (openD && !(await ask(DISCARD, 'Discard'))) return
@@ -117,90 +134,71 @@ export function Home() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="safe-top min-h-0 overflow-y-auto px-[18px] pb-1">
-        <div className="flex items-center gap-2">
+      <header className="safe-top min-h-0 shrink-0 overflow-y-auto px-5 pb-2">
+        <div className="flex items-start gap-3 pt-2">
           <div className="min-w-0 flex-1">
             <h1 className="text-[30px] leading-tight">{dropHeadline(status)}</h1>
-            <p className="tabular text-sm font-bold text-muted">
-              {[status.kind === 'cleared' && nextDropLine(status.next), height > 0 ? `Week ${height} streak` : 'Build your tower'].filter(Boolean).join(' · ')}
-            </p>
+            {timer && (
+              <p className="tabular mt-1 text-sm font-bold text-muted">
+                {timer.label} <Countdown to={timer.to} onDone={() => setNow(Date.now())} />
+              </p>
+            )}
           </div>
-          <div className="row flex h-11 items-center gap-1.5 px-3" aria-label={`${shields} shields`}>
-            <ShieldCheck size={20} weight={shields ? 'fill' : 'regular'} className={shields ? 'text-people' : 'text-faint'} />
-            <span className="tabular font-display font-black">{shields}</span>
-          </div>
-          <button aria-label="Profile and settings" onClick={() => nav('/profile')} className="press">
+          <button
+            aria-label={photoDue ? 'Profile and settings (monthly photo due)' : 'Profile and settings'}
+            onClick={() => nav('/profile')}
+            className="press relative mt-1 shrink-0"
+          >
             <Avatar profile={settings?.profile} size={40} />
+            {photoDue && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-3.5 rounded-full border-2 border-bg bg-attention-chip" />}
           </button>
         </div>
-        <MonthlyPhotoTile key={month} month={month} />
-        <WeekCard week={week} />
+        <WeekCard week={week} shields={shields} cracked={cracked} />
         {nudge && (
           <motion.div
             initial={reduce ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
-            className="mt-2 rounded-[18px] bg-attention p-4 text-on-pastel"
+            className="mt-3 rounded-[18px] bg-attention p-4 text-on-pastel"
           >
             <div className="font-display text-lg font-black">{clean} clean weeks. Ready for Steady?</div>
-            <div className="mt-1 flex gap-5 text-sm font-extrabold">
-              <button onClick={() => answerNudge(true)} className="press underline underline-offset-[3px]">
-                Switch
+            <div className="mt-3 flex gap-2 text-sm">
+              <button onClick={() => answerNudge(true)} className="btn-soft btn-ink">
+                Switch to Steady
               </button>
-              <button onClick={() => answerNudge(false)} className="press underline underline-offset-[3px] opacity-80">
+              <button onClick={() => answerNudge(false)} className="btn-soft btn-ink">
                 Not now
               </button>
             </div>
           </motion.div>
         )}
-        <div className="mt-2 flex min-h-5 flex-wrap gap-1.5">
-          {cracked && <span className="chip bg-attention">Cracked · hit this week's goal to repair</span>}
-          {week.done && <span className="chip bg-healthy">Week done</span>}
-          {drive?.connected && drive.error && (
-            <button onClick={() => nav('/settings')} className="chip bg-attention">
-              Not synced
-            </button>
-          )}
-        </div>
+        {drive?.connected && drive.error && (
+          <button onClick={() => nav('/settings')} className="chip mt-3 bg-attention">
+            Not synced
+          </button>
+        )}
       </header>
 
       <TowerView tower={tower} fx={reduce ? null : fx} />
 
-      <div className="shrink-0 px-[18px] pt-3">
+      <div className="shrink-0 px-5 pt-4 pb-2">
         {status.kind === 'open' || status.kind === 'waiting' ? (
-          <CrateTile status={status} draft={draft} onOpen={() => (openD ? nav(draft?.dropId === openD.id ? `/workout/${draft.id}` : `/drop/${openD.id}`) : newDrop('scheduled'))} />
+          <CrateTile
+            status={status}
+            draft={draft}
+            onOpen={() => (openD ? nav(draft?.dropId === openD.id ? `/workout/${draft.id}` : `/drop/${openD.id}`) : newDrop('scheduled'))}
+            onCancel={cancel}
+          />
         ) : (
           <button onClick={() => newDrop('summon')} className="btn-primary chunky h-16 w-full text-lg">
             Summon a drop
           </button>
         )}
-        <div className="flex flex-wrap justify-center gap-x-5 text-sm font-extrabold text-muted">
-          {(status.kind === 'open' || status.kind === 'waiting') && <TextButton onClick={() => newDrop('summon')}>Summon a drop</TextButton>}
-          <TextButton
-            onClick={() => {
-              haptics.tap()
-              setFocusOpen(true)
-            }}
-          >
-            Focus
-          </TextButton>
-          <TextButton
-            onClick={() => {
-              haptics.tap()
-              setStartOpen(true)
-            }}
-          >
-            {freeDraft ? 'Resume free workout' : 'Free workout'}
-          </TextButton>
-          <TextButton
-            onClick={() => {
-              haptics.tap()
-              nav('/cardio')
-            }}
-          >
-            <SneakerMove size={16} weight="bold" className="hop mr-1 inline align-[-2px]" aria-hidden />
-            Cardio
-          </TextButton>
+        <div className="mt-2.5 flex gap-1.5">
+          {status.kind === 'waiting' && <ActionButton icon={Cube} label="Summon" onClick={() => newDrop('summon')} />}
+          <ActionButton icon={Crosshair} label="Focus" onClick={() => setFocusOpen(true)} />
+          <ActionButton icon={Barbell} label={freeDraft ? 'Resume' : 'Workouts'} onClick={() => setStartOpen(true)} />
+          <ActionButton icon={SneakerMove} label="Cardio" onClick={() => nav('/cardio')} />
         </div>
       </div>
 
@@ -214,7 +212,7 @@ export function Home() {
         }}
       />
 
-      <Sheet open={startOpen} onClose={() => setStartOpen(false)} title="Free workout">
+      <Sheet open={startOpen} onClose={() => setStartOpen(false)} title="Workouts">
         <div className="stagger min-h-0 space-y-2 overflow-y-auto pb-2">
           {freeDraft && (
             <button onClick={() => nav(`/workout/${draft.id}`)} className="chunky w-full rounded-[18px] bg-attention [--lip:#d9be55] p-4 text-left text-on-pastel">
@@ -264,30 +262,76 @@ export function Home() {
   )
 }
 
-const TextButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
-  <button onClick={onClick} className="press h-10 underline underline-offset-[3px]">
-    {children}
-  </button>
-)
+/** A small pill under the drop: the drop stays the main thing. */
+function ActionButton({ icon: Icon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={() => {
+        haptics.tap()
+        onClick()
+      }}
+      className="btn-soft h-9 min-h-9 min-w-0 flex-1 gap-1 rounded-full px-2 text-xs text-muted"
+    >
+      <Icon size={15} weight="bold" className="hop shrink-0 text-text" aria-hidden />
+      {label}
+    </button>
+  )
+}
 
-/** The one primary action when a drop is waiting or open (butter = needs you). */
-function CrateTile({ status, draft, onOpen }: { status: Extract<DropStatus, { kind: 'open' | 'waiting' }>; draft?: Session; onOpen: () => void }) {
+/** Live "4h 12m 05s" until `to`; calls onDone once it passes so Home re-reads the drop status. */
+function Countdown({ to, onDone }: { to: number; onDone: () => void }) {
+  const [t, setT] = useState(Date.now)
+  useEffect(() => {
+    const id = setInterval(() => {
+      const n = Date.now()
+      setT(n)
+      if (n >= to) onDone()
+    }, 1000)
+    return () => clearInterval(id)
+  }, [to, onDone])
+  return <span className="whitespace-nowrap">{countdown(to - t)}</span>
+}
+
+/**
+ * The one primary action when a drop is waiting or open. A scheduled drop is butter (needs you: it expires);
+ * a summoned or focus drop never expires, so it is a neutral tile. An open drop can be cancelled.
+ */
+function CrateTile({ status, draft, onOpen, onCancel }: {
+  status: Extract<DropStatus, { kind: 'open' | 'waiting' }>
+  draft?: Session
+  onOpen: () => void
+  onCancel: () => void
+}) {
   const drop = status.kind === 'open' ? status.drop : undefined
   const session = drop && draft?.dropId === drop.id ? draft : undefined
+  const summoned = drop && drop.kind !== 'scheduled'
   const sub = session
     ? `${session.entries.filter((e) => e.done).length} of ${session.entries.length} exercises done`
     : drop
-      ? `${drop.exerciseIds.length} exercises · ready to start`
-      : 'Expires at midnight'
+      ? `${drop.exerciseIds.length} exercises · ${summoned ? 'no expiry' : 'ready to start'}`
+      : 'Open it before midnight'
+  const title = session ? 'Resume drop' : summoned ? (drop.focus ? `${MUSCLE_LABEL[drop.focus]} focus` : 'Summoned drop') : 'Open drop'
+  const Icon = summoned ? Cube : Package
   return (
-    <button onClick={onOpen} className="chunky flex w-full items-center gap-3 rounded-[18px] bg-attention p-4 text-left text-on-pastel [--lip:#d9be55]">
-      <Package size={36} weight="duotone" className="shrink-0" />
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-xl font-black">{session ? 'Resume drop' : 'Open drop'}</span>
-        <span className="block text-sm font-semibold opacity-80">{sub}</span>
-      </span>
-      {status.bonus && <span className="chip bg-attention-chip">Bonus</span>}
-    </button>
+    <div
+      className={`chunky flex w-full items-stretch rounded-[18px] ${
+        summoned ? 'bg-surface text-text [--lip:#26262b]' : 'bg-attention text-on-pastel [--lip:#d9be55]'
+      }`}
+    >
+      <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 p-4 text-left">
+        <Icon size={32} weight="duotone" className="shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-display text-lg font-black">{title}</span>
+          <span className="block truncate text-sm font-semibold opacity-80">{sub}</span>
+        </span>
+        {status.bonus && <span className="chip bg-attention-chip">Bonus</span>}
+      </button>
+      {drop && (
+        <button onClick={onCancel} className={`btn-soft my-auto mr-3 shrink-0 px-3 text-sm ${summoned ? '' : 'btn-ink'}`}>
+          {summoned ? 'Unsummon' : 'Cancel'}
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -533,35 +577,91 @@ function BestLine({ best }: { best: number }) {
   )
 }
 
-function WeekCard({ week }: { week: TowerState['week'] }) {
+/** This week, folded to one row by default (tap to open the days). The choice is remembered on this device. */
+function WeekCard({ week, shields, cracked }: { week: TowerState['week']; shields: number; cracked: boolean }) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem('weekOpen') === '1'
+    } catch {
+      return false
+    }
+  })
+  const reduce = useReducedMotion()
   const left = Math.max(0, week.goal - week.count)
   const today = (new Date().getDay() + 6) % 7
+  const toggle = () => {
+    haptics.tap()
+    setOpen((o) => {
+      try {
+        localStorage.setItem('weekOpen', o ? '0' : '1')
+      } catch {
+        // private mode: just don't remember
+      }
+      return !o
+    })
+  }
   return (
-    <div className="row mt-3 p-4">
-      <div className="mb-2.5 flex items-baseline justify-between">
-        <span className="font-display text-lg font-black">This week</span>
-        <span className="tabular text-sm font-bold text-muted">
-          {week.count} of {week.goal} workouts
+    <div className="row mt-5">
+      <button onClick={toggle} aria-expanded={open} className="flex h-14 w-full items-center gap-3 px-4 text-left">
+        <span className="font-display text-base font-black">This week</span>
+        <span className="flex flex-1 items-center gap-1" aria-hidden>
+          {DAYS.map((_, i) => (
+            <span
+              key={i}
+              className={`size-2 rounded-full ${week.days[i] ? 'bg-healthy-chip' : i === today ? 'bg-text/60' : 'bg-[#2c2c31]'}`}
+            />
+          ))}
         </span>
-      </div>
-      <div className="bar">
-        <div className="bg-healthy" style={{ width: `${Math.min(100, (week.count / week.goal) * 100)}%` }} />
-      </div>
-      <div className="mt-3 flex justify-between">
-        {DAYS.map((d, i) => (
-          <span
-            key={i}
-            className={`grid h-9 w-9 place-items-center rounded-full text-xs font-extrabold ${
-              week.days[i] ? 'bg-healthy text-on-pastel' : 'bg-[#26262b] text-muted'
-            } ${i === today ? 'ring-2 ring-text/70 ring-offset-2 ring-offset-surface' : ''}`}
+        {cracked ? (
+          <span className="chip bg-attention">Cracked</span>
+        ) : week.done ? (
+          <span className="chip bg-healthy">Done</span>
+        ) : null}
+        <span className="tabular text-sm font-bold text-muted">
+          {week.count} of {week.goal}
+        </span>
+        <CaretDown size={16} weight="bold" className={`text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={reduce ? false : { height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={reduce ? undefined : { height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+            className="overflow-hidden"
           >
-            {week.days[i] ? <Check size={16} weight="bold" /> : d}
-          </span>
-        ))}
-      </div>
-      <p className="mt-2.5 text-xs font-semibold text-muted">
-        {left ? `${left} more to stack the next block` : 'Block stacked. Anything extra is a bonus.'}
-      </p>
+            <div className="px-4 pb-4">
+              <div className="bar">
+                <div className="bg-healthy" style={{ width: `${Math.min(100, (week.count / week.goal) * 100)}%` }} />
+              </div>
+              <div className="mt-3 flex justify-between">
+                {DAYS.map((d, i) => (
+                  <span
+                    key={i}
+                    className={`grid h-9 w-9 place-items-center rounded-full text-xs font-extrabold ${
+                      week.days[i] ? 'bg-healthy text-on-pastel' : 'bg-[#26262b] text-muted'
+                    } ${i === today ? 'ring-2 ring-text/70 ring-offset-2 ring-offset-surface' : ''}`}
+                  >
+                    {week.days[i] ? <Check size={16} weight="bold" /> : d}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-muted">
+                <span className="flex-1">
+                  {cracked
+                    ? "Cracked. Hit this week's goal to repair it."
+                    : left
+                      ? `${left} more to stack the next block`
+                      : 'Block stacked. Anything extra is a bonus.'}
+                </span>
+                <ShieldCheck size={14} weight={shields ? 'fill' : 'regular'} className={shields ? 'text-people' : ''} aria-hidden />
+                <span className="tabular">{shields} {shields === 1 ? 'shield' : 'shields'}</span>
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

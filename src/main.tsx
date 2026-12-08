@@ -14,6 +14,8 @@ import { storage } from './platform/storage'
 import { widget } from './platform/widget'
 
 initPlatform()
+// Ask the browser not to evict IndexedDB under storage pressure (no prompt; installed PWAs usually get it).
+navigator.storage?.persist?.().catch(() => {})
 storage.ensureDropSeed()
 storage.migrateGoal().then((moved) => moved && toast('Your weekly goal is now Chill (2 a week) from Monday.', 3500))
 notifications.init(() => { window.location.hash = '/' })

@@ -65,9 +65,9 @@ export function ExerciseCard({ id, ex, sessions, unit, sets }: {
               rel="noopener"
               aria-label={`How to do ${lib.name} (opens in a new tab)`}
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex min-h-8 items-center gap-1 rounded-sm text-text underline underline-offset-[3px] hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-95"
+              className="btn-soft min-h-8 gap-1 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              How to <ArrowSquareOut size={18} aria-hidden="true" />
+              How to <ArrowSquareOut size={14} weight="bold" aria-hidden="true" />
             </a>
           )}
         </div>

@@ -36,7 +36,7 @@ export function Sheet({ open, onClose, children, title, modal }: {
               type="button"
               autoFocus
               onClick={onClose}
-              className="press min-h-11 rounded-xl px-3 text-sm font-extrabold underline underline-offset-3 hover:bg-surface-hover focus-visible:outline-2 motion-reduce:active:transform-none"
+              className="btn-soft min-h-10 text-sm focus-visible:outline-2 motion-reduce:active:transform-none"
             >
               Close
             </button>

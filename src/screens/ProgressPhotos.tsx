@@ -12,7 +12,7 @@ import { storage } from '../platform/storage'
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const monthLabel = (id: string) => monthFormat.format(new Date(`${id.slice(-7)}-01T00:00:00Z`))
-const linkButton = 'press min-h-11 rounded-lg font-extrabold underline underline-offset-3 focus-visible:outline-2 motion-reduce:active:transform-none'
+const linkButton = 'btn-soft min-h-11 text-sm focus-visible:outline-2 motion-reduce:active:transform-none'
 
 function useProgressCamera() {
   const [busy, setBusy] = useState(false)
@@ -38,48 +38,59 @@ function useProgressCamera() {
   return { busy, capture, error, setError }
 }
 
-export function MonthlyPhotoTile({ month }: { month: string }) {
+/** True while this month's progress photo is neither taken nor skipped. */
+export function useMonthlyPhotoDue(month: string) {
   const id = progressPhotoId(month)
-  const skipKey = `progressPhotoSkipped:${month}`
-  const visible = useLiveQuery(async () => {
-    const [hasPhoto, skipped] = await Promise.all([storage.hasPhoto(id), storage.getKv<boolean>(skipKey)])
+  return useLiveQuery(async () => {
+    const [hasPhoto, skipped] = await Promise.all([storage.hasPhoto(id), storage.getKv<boolean>(`progressPhotoSkipped:${month}`)])
     return showMonthlyPhoto(hasPhoto, skipped)
-  }, [id, skipKey])
+  }, [id, month])
+}
+
+/** Profile: this month's photo prompt, shown only while it is due. */
+function MonthlyPhotoPrompt({ month }: { month: string }) {
+  const id = progressPhotoId(month)
+  const due = useMonthlyPhotoDue(month)
   const [skipping, setSkipping] = useState(false)
   const { busy, capture, error } = useProgressCamera()
 
   const skip = async () => {
     setSkipping(true)
     try {
-      await storage.setKv(skipKey, true)
+      await storage.setKv(`progressPhotoSkipped:${month}`, true)
     } catch {
       setSkipping(false)
       toast('Could not skip this month. Try again.')
     }
   }
 
-  if (!visible) return null
+  if (!due) return null
   return (
-    <section className="mt-2 flex flex-wrap items-center justify-between gap-x-3 rounded-[18px] bg-attention px-3 py-2 text-on-pastel shadow-[0_4px_0_var(--attention-chip)]">
-      <h2 className="flex items-center gap-2 text-base">
-        <Camera size={22} weight="duotone" aria-hidden="true" />
-        Monthly photo
-      </h2>
-      <div className="flex flex-wrap gap-x-3 text-sm">
+    <div className="row mb-3 p-4">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-attention text-on-pastel">
+          <Camera size={22} weight="duotone" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="font-extrabold">{monthLabel(id)} photo</p>
+          <p className="text-xs font-semibold text-muted">One a month, so you can see the change</p>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2">
         <button
           type="button"
-          className={`${linkButton} hover:bg-on-pastel/10 disabled:opacity-60`}
+          className="btn-primary chunky h-11 flex-1 text-sm disabled:opacity-60"
           disabled={busy || skipping}
           onClick={async () => { if (await capture(id)) toast('Progress photo saved') }}
         >
-          {busy ? 'Taking photo…' : 'Take it'}
+          {busy ? 'Taking photo…' : 'Take photo'}
         </button>
-        <button type="button" className={`${linkButton} hover:bg-on-pastel/10 disabled:opacity-60`} disabled={busy || skipping} onClick={skip}>
+        <button type="button" className={`${linkButton} h-11`} disabled={busy || skipping} onClick={skip}>
           Skip this month
         </button>
       </div>
-      {error && <p role="status" className="w-full text-sm font-bold">{error}</p>}
-    </section>
+      {error && <p role="status" className="mt-2 text-sm font-bold text-error">{error}</p>}
+    </div>
   )
 }
 
@@ -131,6 +142,7 @@ export function ProgressPhotos() {
   return (
     <section>
       <h2 ref={heading} tabIndex={-1} className="mb-1 text-base">Progress photos</h2>
+      <MonthlyPhotoPrompt key={monthKey(Date.now())} month={monthKey(Date.now())} />
       {thumbs && (
         <p className="mb-2 text-xs font-semibold text-muted">
           {ids.length > 0 ? 'Select two to compare. Press and hold a photo to delete.' : 'Your monthly photos will appear here.'}
@@ -153,7 +165,7 @@ export function ProgressPhotos() {
         ))}
       </div>
       {selection.length === 1 && (
-        <button type="button" onClick={() => setViewedAt(Date.now())} className={`${linkButton} mt-1 px-2 hover:bg-surface-hover`}>
+        <button type="button" onClick={() => setViewedAt(Date.now())} className={`${linkButton} mt-1`}>
           View {monthLabel(selection[0])} photo
         </button>
       )}
@@ -246,13 +258,13 @@ function ProgressPhoto({ id, busy, onDelete, onRetake }: {
       </figure>
       <div className="flex flex-wrap justify-center gap-x-2 text-sm">
         {onRetake && (
-          <button type="button" className={`${linkButton} px-2 hover:bg-surface-hover disabled:opacity-60`} disabled={busy} onClick={onRetake}>
+          <button type="button" className={linkButton} disabled={busy} onClick={onRetake}>
             {busy ? 'Taking photo…' : 'Retake'}
           </button>
         )}
         <button
           type="button"
-          className={`${linkButton} inline-flex items-center gap-1 px-2 text-error hover:bg-surface-hover disabled:opacity-60`}
+          className={`${linkButton} btn-danger gap-1`}
           disabled={busy}
           aria-label={`Delete ${month} photo`}
           onClick={onDelete}

@@ -32,7 +32,7 @@
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif-medium"
         android:maxLines="1"
-        android:text="@string/widget_expires"
+        android:text="@string/widget_preview_expires"
         android:textColor="@color/widget_ink_muted"
         android:textSize="12sp" />
 

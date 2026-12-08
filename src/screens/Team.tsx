@@ -302,7 +302,7 @@ export function Team() {
                 {settings.endlessBest ? `Best floor ${settings.endlessBest}` : 'Climb until your first loss'}
               </div>
             </div>
-            <span className="shrink-0 text-xs font-extrabold text-muted underline underline-offset-3">Climb</span>
+            <span className="chip shrink-0 bg-surface-hover text-text">Climb</span>
           </button>
 
           <button
@@ -402,7 +402,7 @@ export function Team() {
                       {active ? (
                         <span className="chip shrink-0 bg-healthy">Active</span>
                       ) : (
-                        <span className="shrink-0 text-xs font-extrabold text-muted underline underline-offset-3">Swap</span>
+                        <span className="chip shrink-0 bg-surface-hover text-text">Swap</span>
                       )}
                     </button>
                   )

@@ -46,7 +46,7 @@ export function Toaster() {
                 type="button"
                 autoFocus
                 onClick={() => { if (dismiss(t.id)) t.action?.onClick() }}
-                className="pointer-events-auto press min-h-11 rounded-full px-2 underline underline-offset-3 hover:bg-bg/10 focus-visible:outline-2 focus-visible:-outline-offset-2 motion-reduce:active:transform-none"
+                className="pointer-events-auto btn-soft btn-ink my-1 -mr-2 min-h-9 rounded-full px-3 focus-visible:outline-2 focus-visible:-outline-offset-2 motion-reduce:active:transform-none"
               >
                 {t.action.label}
               </button>
