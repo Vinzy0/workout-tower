@@ -38,13 +38,15 @@ function useProgressCamera() {
   return { busy, capture, error, setError }
 }
 
-export function MonthlyPhotoTile({ month }: { month: string }) {
+/** Home header: a small camera button with a butter dot while this month's photo is due. Tap for take or skip. */
+export function MonthlyPhotoButton({ month }: { month: string }) {
   const id = progressPhotoId(month)
   const skipKey = `progressPhotoSkipped:${month}`
   const visible = useLiveQuery(async () => {
     const [hasPhoto, skipped] = await Promise.all([storage.hasPhoto(id), storage.getKv<boolean>(skipKey)])
     return showMonthlyPhoto(hasPhoto, skipped)
   }, [id, skipKey])
+  const [open, setOpen] = useState(false)
   const [skipping, setSkipping] = useState(false)
   const { busy, capture, error } = useProgressCamera()
 
@@ -52,6 +54,7 @@ export function MonthlyPhotoTile({ month }: { month: string }) {
     setSkipping(true)
     try {
       await storage.setKv(skipKey, true)
+      setOpen(false)
     } catch {
       setSkipping(false)
       toast('Could not skip this month. Try again.')
@@ -60,26 +63,39 @@ export function MonthlyPhotoTile({ month }: { month: string }) {
 
   if (!visible) return null
   return (
-    <section className="mt-2 flex flex-wrap items-center justify-between gap-x-3 rounded-[18px] bg-attention px-3 py-2 text-on-pastel shadow-[0_4px_0_var(--attention-chip)]">
-      <h2 className="flex items-center gap-2 text-base">
-        <Camera size={22} weight="duotone" aria-hidden="true" />
-        Monthly photo
-      </h2>
-      <div className="flex flex-wrap gap-x-3 text-sm">
+    <>
+      <button
+        type="button"
+        aria-label="Monthly photo due"
+        onClick={() => {
+          haptics.tap()
+          setOpen(true)
+        }}
+        className="press row relative grid size-11 shrink-0 place-items-center"
+      >
+        <Camera size={20} />
+        <span aria-hidden className="absolute top-2 right-2 size-2 rounded-full bg-attention-chip" />
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Monthly photo">
+        <p className="text-sm font-semibold text-muted">One photo a month, so you can see the change.</p>
         <button
           type="button"
-          className={`${linkButton} hover:bg-on-pastel/10 disabled:opacity-60`}
+          className="btn-primary chunky mt-4 h-14 w-full text-base disabled:opacity-60"
           disabled={busy || skipping}
-          onClick={async () => { if (await capture(id)) toast('Progress photo saved') }}
+          onClick={async () => {
+            if (!(await capture(id))) return
+            setOpen(false)
+            toast('Progress photo saved')
+          }}
         >
-          {busy ? 'Taking photo…' : 'Take it'}
+          {busy ? 'Taking photo…' : 'Take photo'}
         </button>
-        <button type="button" className={`${linkButton} hover:bg-on-pastel/10 disabled:opacity-60`} disabled={busy || skipping} onClick={skip}>
+        <button type="button" className={`${linkButton} mb-2 w-full text-sm text-muted disabled:opacity-60`} disabled={busy || skipping} onClick={skip}>
           Skip this month
         </button>
-      </div>
-      {error && <p role="status" className="w-full text-sm font-bold">{error}</p>}
-    </section>
+        {error && <p role="status" className="pb-2 text-sm font-bold text-error">{error}</p>}
+      </Sheet>
+    </>
   )
 }
 

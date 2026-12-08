@@ -3,7 +3,7 @@ import { COMBOS } from './muscles'
 import { pick, rng, shuffle } from './rng'
 import { performed } from './stats'
 import { addWeeks, weekStart } from './tower'
-import { GEAR, MUSCLES, RARITIES, type Combo, type Drop, type Gear, type Muscle, type Session } from './types'
+import { GEAR, MUSCLES, RARITIES, type Combo, type Drop, type DropKind, type Gear, type Muscle, type Session } from './types'
 
 /** Local 'YYYY-MM-DD'. */
 export function isoDate(t: number): string {
@@ -208,7 +208,43 @@ export function weekdayOf(day: string): string {
 
 export const nextDropLine = (next?: string) => (next ? `Next drop ${weekdayOf(next)}` : 'No drop scheduled')
 
+/** Local midnight that starts `day` ('YYYY-MM-DD'), or `days` later. */
+export function dayStart(day: string, days = 0): number {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d + days).getTime()
+}
+
+/** '2d 4h 12m', '4h 12m 05s' or '12m 05s'. */
+export function countdown(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000))
+  const [d, h, m, sec] = [Math.floor(s / 86400), Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60]
+  const pad = (n: number) => String(n).padStart(2, '0')
+  if (d) return `${d}d ${h}h ${pad(m)}m`
+  if (h) return `${h}h ${pad(m)}m ${pad(sec)}s`
+  return `${m}m ${pad(sec)}s`
+}
+
+/**
+ * A cancelled drop of this kind to bring back as it was, so cancelling never re-rolls the loot.
+ * Only until another drop clears (the bag moves on), and only while its exercises still fit your gear.
+ */
+export function cancelledDropFor(
+  cancelled: readonly Drop[],
+  live: readonly Drop[],
+  kind: DropKind,
+  opts: { focus?: Muscle; today: string; gear?: Gear[] },
+): Drop | undefined {
+  const { focus, today, gear = GEAR } = opts
+  const lastClear = Math.max(0, ...live.map((d) => d.clearedAt ?? 0))
+  const fits = (d: Drop) => d.muscles.every((m, i) => poolFor(m, gear).some((e) => e.id === d.exerciseIds[i]))
+  return cancelled
+    .filter((d) => d.deleted && d.clearedAt == null && !d.partial && d.kind === kind && d.focus === focus)
+    .filter((d) => d.openedAt > lastClear && (kind !== 'scheduled' || d.day === today) && fits(d))
+    .sort((a, b) => b.openedAt - a.openedAt)[0]
+}
+
 export function dropHeadline(s: DropStatus): string {
+  if (s.kind === 'open' && s.drop.kind !== 'scheduled') return 'Drop summoned'
   if (s.kind === 'open' || s.kind === 'waiting') return s.bonus ? 'Bonus drop waiting' : 'Drop waiting'
   return s.kind === 'cleared' ? 'Drop cleared' : nextDropLine(s.next)
 }

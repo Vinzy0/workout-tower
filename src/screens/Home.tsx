@@ -1,5 +1,5 @@
 import { ask } from '../components/ask'
-import { Check, Flag, Package, PencilSimple, Plus, ShieldCheck, SneakerMove } from '@phosphor-icons/react'
+import { Check, Cube, Flag, Package, PencilSimple, Plus, ShieldCheck, SneakerMove } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
@@ -9,8 +9,8 @@ import { ExTile } from '../components/ExerciseIcon'
 import { FocusSheet } from '../components/FocusSheet'
 import { Sheet } from '../components/Sheet'
 import { toast } from '../components/toast'
-import { deriveBag, dropHeadline, dropStatus, focusOptions, nextDropLine, scheduleFor, type DropStatus } from '../core/drops'
-import { goalOf, modeOf } from '../core/muscles'
+import { countdown, dayStart, deriveBag, dropHeadline, dropStatus, focusOptions, isoDate, scheduleFor, type DropStatus } from '../core/drops'
+import { goalOf, modeOf, MUSCLE_LABEL } from '../core/muscles'
 import { monthKey } from '../core/progressPhotos'
 import {
   addWeeks,
@@ -28,11 +28,11 @@ import {
   type TowerState,
 } from '../core/tower'
 import type { DropKind, Muscle, Session } from '../core/types'
-import { createPreset, daysAgo, discardUnfinished, openDrop, startSession } from '../data'
+import { cancelDrop, createPreset, daysAgo, discardUnfinished, openDrop, startSession } from '../data'
 import { haptics } from '../platform/haptics'
 import { storage } from '../platform/storage'
 import { getDriveState } from '../sync'
-import { MonthlyPhotoTile } from './ProgressPhotos'
+import { MonthlyPhotoButton } from './ProgressPhotos'
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -91,6 +91,21 @@ export function Home() {
   const openD = status.kind === 'open' ? status.drop : undefined
   const freeDraft = draft && !draft.dropId
   const DISCARD = 'Discard your unfinished workout and start this one?'
+  const today = isoDate(now)
+  const upcoming = status.kind === 'next' || status.kind === 'cleared' ? status.next : undefined
+  const timer =
+    status.kind === 'waiting'
+      ? { label: 'Expires in', to: dayStart(today, 1) }
+      : upcoming
+        ? { label: status.kind === 'next' ? 'In' : 'Next drop in', to: dayStart(upcoming) }
+        : undefined
+
+  const cancel = async () => {
+    if (!openD) return
+    haptics.tap()
+    const undo = await cancelDrop(openD.id)
+    toast('Drop cancelled', 5000, { label: 'Undo', onClick: () => void undo() })
+  }
 
   const start = async (presetId: string) => {
     if (openD && !(await ask(DISCARD, 'Discard'))) return
@@ -119,12 +134,8 @@ export function Home() {
     <div className="flex h-full flex-col">
       <header className="safe-top min-h-0 overflow-y-auto px-[18px] pb-1">
         <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[30px] leading-tight">{dropHeadline(status)}</h1>
-            <p className="tabular text-sm font-bold text-muted">
-              {[status.kind === 'cleared' && nextDropLine(status.next), height > 0 ? `Week ${height} streak` : 'Build your tower'].filter(Boolean).join(' · ')}
-            </p>
-          </div>
+          <p className="min-w-0 flex-1 truncate text-sm font-bold text-muted">{height > 0 ? `Week ${height} streak` : 'Build your tower'}</p>
+          <MonthlyPhotoButton key={month} month={month} />
           <div className="row flex h-11 items-center gap-1.5 px-3" aria-label={`${shields} shields`}>
             <ShieldCheck size={20} weight={shields ? 'fill' : 'regular'} className={shields ? 'text-people' : 'text-faint'} />
             <span className="tabular font-display font-black">{shields}</span>
@@ -133,7 +144,12 @@ export function Home() {
             <Avatar profile={settings?.profile} size={40} />
           </button>
         </div>
-        <MonthlyPhotoTile key={month} month={month} />
+        <h1 className="mt-1 text-[30px] leading-tight">{dropHeadline(status)}</h1>
+        {timer && (
+          <p className="tabular text-sm font-bold text-muted">
+            {timer.label} <Countdown to={timer.to} onDone={() => setNow(Date.now())} />
+          </p>
+        )}
         <WeekCard week={week} />
         {nudge && (
           <motion.div
@@ -168,14 +184,19 @@ export function Home() {
 
       <div className="shrink-0 px-[18px] pt-3">
         {status.kind === 'open' || status.kind === 'waiting' ? (
-          <CrateTile status={status} draft={draft} onOpen={() => (openD ? nav(draft?.dropId === openD.id ? `/workout/${draft.id}` : `/drop/${openD.id}`) : newDrop('scheduled'))} />
+          <CrateTile
+            status={status}
+            draft={draft}
+            onOpen={() => (openD ? nav(draft?.dropId === openD.id ? `/workout/${draft.id}` : `/drop/${openD.id}`) : newDrop('scheduled'))}
+            onCancel={cancel}
+          />
         ) : (
           <button onClick={() => newDrop('summon')} className="btn-primary chunky h-16 w-full text-lg">
             Summon a drop
           </button>
         )}
-        <div className="flex flex-wrap justify-center gap-x-5 text-sm font-extrabold text-muted">
-          {(status.kind === 'open' || status.kind === 'waiting') && <TextButton onClick={() => newDrop('summon')}>Summon a drop</TextButton>}
+        <div className="flex flex-wrap justify-center gap-x-4 text-sm font-extrabold text-muted">
+          {status.kind === 'waiting' && <TextButton onClick={() => newDrop('summon')}>Summon a drop</TextButton>}
           <TextButton
             onClick={() => {
               haptics.tap()
@@ -270,24 +291,60 @@ const TextButton = ({ onClick, children }: { onClick: () => void; children: Reac
   </button>
 )
 
-/** The one primary action when a drop is waiting or open (butter = needs you). */
-function CrateTile({ status, draft, onOpen }: { status: Extract<DropStatus, { kind: 'open' | 'waiting' }>; draft?: Session; onOpen: () => void }) {
+/** Live "4h 12m 05s" until `to`; calls onDone once it passes so Home re-reads the drop status. */
+function Countdown({ to, onDone }: { to: number; onDone: () => void }) {
+  const [t, setT] = useState(Date.now)
+  useEffect(() => {
+    const id = setInterval(() => {
+      const n = Date.now()
+      setT(n)
+      if (n >= to) onDone()
+    }, 1000)
+    return () => clearInterval(id)
+  }, [to, onDone])
+  return <span className="whitespace-nowrap">{countdown(to - t)}</span>
+}
+
+/**
+ * The one primary action when a drop is waiting or open. A scheduled drop is butter (needs you: it expires);
+ * a summoned or focus drop never expires, so it is a neutral tile. An open drop can be cancelled.
+ */
+function CrateTile({ status, draft, onOpen, onCancel }: {
+  status: Extract<DropStatus, { kind: 'open' | 'waiting' }>
+  draft?: Session
+  onOpen: () => void
+  onCancel: () => void
+}) {
   const drop = status.kind === 'open' ? status.drop : undefined
   const session = drop && draft?.dropId === drop.id ? draft : undefined
+  const summoned = drop && drop.kind !== 'scheduled'
   const sub = session
     ? `${session.entries.filter((e) => e.done).length} of ${session.entries.length} exercises done`
     : drop
-      ? `${drop.exerciseIds.length} exercises · ready to start`
-      : 'Expires at midnight'
+      ? `${drop.exerciseIds.length} exercises · ${summoned ? 'no expiry' : 'ready to start'}`
+      : 'Open it before midnight'
+  const title = session ? 'Resume drop' : summoned ? (drop.focus ? `${MUSCLE_LABEL[drop.focus]} focus` : 'Summoned drop') : 'Open drop'
+  const Icon = summoned ? Cube : Package
   return (
-    <button onClick={onOpen} className="chunky flex w-full items-center gap-3 rounded-[18px] bg-attention p-4 text-left text-on-pastel [--lip:#d9be55]">
-      <Package size={36} weight="duotone" className="shrink-0" />
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-xl font-black">{session ? 'Resume drop' : 'Open drop'}</span>
-        <span className="block text-sm font-semibold opacity-80">{sub}</span>
-      </span>
-      {status.bonus && <span className="chip bg-attention-chip">Bonus</span>}
-    </button>
+    <div
+      className={`chunky flex w-full items-stretch rounded-[18px] ${
+        summoned ? 'bg-surface text-text [--lip:#26262b]' : 'bg-attention text-on-pastel [--lip:#d9be55]'
+      }`}
+    >
+      <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 p-4 text-left">
+        <Icon size={36} weight="duotone" className="shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-xl font-black">{title}</span>
+          <span className="block text-sm font-semibold opacity-80">{sub}</span>
+        </span>
+        {status.bonus && <span className="chip bg-attention-chip">Bonus</span>}
+      </button>
+      {drop && (
+        <button onClick={onCancel} className="shrink-0 px-4 text-sm font-extrabold underline underline-offset-[3px] opacity-80">
+          Cancel
+        </button>
+      )}
+    </div>
   )
 }
 

@@ -97,6 +97,8 @@ export const storage = {
   // Drops
   listDrops: async () => alive(await db.drops.orderBy('day').toArray()),
   listClearedDrops: async () => alive(await db.drops.where('clearedAt').aboveOrEqual(0).toArray()),
+  /** Soft-deleted drops that never finished (cancelled or discarded). */
+  listCancelledDrops: async () => (await db.drops.toArray()).filter((d) => d.deleted && d.clearedAt == null && !d.partial),
   getDrop: (id: string) => db.drops.get(id),
   putDrop: (d: Drop) => db.drops.put({ ...d, updatedAt: now() }),
   deleteDrop: (id: string) => db.drops.update(id, { deleted: true, updatedAt: now() }),

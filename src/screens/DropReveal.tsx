@@ -7,7 +7,8 @@ import { ExerciseCard } from '../components/ExerciseCard'
 import { isOpen } from '../core/drops'
 import { COMBO_LABEL, MUSCLE_LABEL } from '../core/muscles'
 import type { Drop, Rarity } from '../core/types'
-import { startDropSession } from '../data'
+import { cancelDrop, startDropSession } from '../data'
+import { toast } from '../components/toast'
 import { CRATE_BODY, CRATE_GLOW, CRATE_GOLD, CRATE_LID, CRATE_LIGHT } from '../game/art/crate'
 import { Card } from '../game/Card'
 import { Sprite } from '../game/Sprite'
@@ -83,6 +84,15 @@ export function DropReveal() {
     setBusy(true)
     haptics.tap()
     nav(`/workout/${await startDropSession(drop)}`, { replace: true })
+  }
+
+  const cancel = async () => {
+    if (busy) return
+    setBusy(true)
+    haptics.tap()
+    const undo = await cancelDrop(drop.id)
+    toast('Drop cancelled', 5000, { label: 'Undo', onClick: () => void undo() })
+    nav('/', { replace: true })
   }
 
   const crate = phase === 'idle' || phase === 'cracked'
@@ -190,19 +200,14 @@ export function DropReveal() {
       )}
 
       {phase === 'end' && (
-        <motion.button
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.2 }}
-          disabled={busy}
-          onClick={(e) => {
-            e.stopPropagation()
-            start()
-          }}
-          className="btn-primary chunky mt-3 h-14 w-full shrink-0 text-base"
-        >
-          Start
-        </motion.button>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="shrink-0">
+          <button disabled={busy} onClick={start} className="btn-primary chunky mt-3 h-14 w-full text-base">
+            Start
+          </button>
+          <button disabled={busy} onClick={cancel} className="press h-11 w-full text-sm font-extrabold text-muted underline underline-offset-[3px]">
+            Cancel drop
+          </button>
+        </motion.div>
       )}
     </div>
   )

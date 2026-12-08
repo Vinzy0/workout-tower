@@ -1,5 +1,5 @@
 // App actions on top of the storage interface. No platform APIs here.
-import { deriveBag, drawDrop, dropSize, isOpen, isoDate, rarityFor, seasonOf } from './core/drops'
+import { cancelledDropFor, deriveBag, drawDrop, dropSize, isOpen, isoDate, rarityFor, seasonOf } from './core/drops'
 import { LIBRARY } from './core/library'
 import { targetSet } from './core/progression'
 import { computeTower, towerDates } from './core/tower'
@@ -82,11 +82,23 @@ export async function startSession(presetId: string, confirmDiscard: () => Promi
   return s.id
 }
 
-/** Draws a new drop from the bag and saves it (the crate is opened). Size follows the streak (PRD 2.2). */
+/**
+ * Draws a new drop from the bag and saves it (the crate is opened). Size follows the streak (PRD 2.2).
+ * A cancelled drop of the same kind comes back unchanged instead, so cancelling never re-rolls it.
+ */
 export async function openDrop(kind: DropKind, focus?: Muscle): Promise<Drop> {
-  const [drops, sessions, goals, settings] = await Promise.all([storage.listDrops(), storage.listSessions(), storage.listGoals(), storage.getSettings()])
+  const [drops, cancelled, sessions, goals, settings] = await Promise.all([
+    storage.listDrops(), storage.listCancelledDrops(), storage.listSessions(), storage.listGoals(), storage.getSettings(),
+  ])
   if (!settings.dropSeed) throw new Error('No drop seed yet')
   const now = Date.now()
+  const again = cancelledDropFor(cancelled, drops, kind, { focus, today: isoDate(now), gear: settings.gear })
+  if (again) {
+    const { deleted: _deleted, sessionId: _sessionId, ...rest } = again
+    const drop: Drop = { ...rest, openedAt: now, day: isoDate(now), updatedAt: now }
+    await storage.putDrop(drop)
+    return drop
+  }
   const { height } = computeTower(towerDates(sessions), goals, now)
   const size = dropSize(height, !drops.some((d) => d.clearedAt != null || d.partial))
   const id = newId()
@@ -124,6 +136,18 @@ export async function discardUnfinished() {
   const draft = await storage.getDraft()
   if (draft) await storage.deleteSession(draft.id)
   for (const d of await storage.listDrops()) if (isOpen(d)) await storage.deleteDrop(d.id)
+}
+
+/** Cancels an open drop and its unfinished session (muscles go back to the bag). Returns an undo. */
+export async function cancelDrop(dropId: string): Promise<() => Promise<void>> {
+  const [drop, draft] = await Promise.all([storage.getDrop(dropId), storage.getDraft()])
+  const session = draft?.dropId === dropId ? draft : undefined
+  if (session) await storage.deleteSession(session.id) // also deletes the drop
+  await storage.deleteDrop(dropId)
+  return async () => {
+    if (drop) await storage.putDrop({ ...drop, deleted: false })
+    if (session) await storage.putSession({ ...session, deleted: false })
+  }
 }
 
 /** Finish: the session counts for the tower; a drop session also marks its drop cleared or partial. */

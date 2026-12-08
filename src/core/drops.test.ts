@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   bagOrder,
+  cancelledDropFor,
+  countdown,
+  dayStart,
   comboFor,
   deriveBag,
   drawDrop,
@@ -396,7 +399,8 @@ describe('dropStatus', () => {
     const b = mk({ id: 'b', openedAt: at(0, 9) })
     const s = status([a, b], 1)
     expect(s.kind === 'open' && s.drop.id).toBe('b')
-    expect(dropHeadline(s)).toBe('Drop waiting')
+    expect(dropHeadline(s)).toBe('Drop summoned')
+    expect(dropHeadline(status([{ ...b, kind: 'scheduled' }], 1))).toBe('Drop waiting')
   })
 
   it('cleared today: drop cleared, with the next scheduled day', () => {
@@ -485,5 +489,48 @@ describe('focusOptions', () => {
       const b = { ...deriveBag([], seed), cooldown: ['chest', 'back', 'quads'] as Muscle[] }
       for (const m of focusOptions(b)) expect(drawDrop(b, `${seed}-f`, 3, { focus: m }).muscles[0]).toBe(m)
     }
+  })
+})
+
+describe('countdown', () => {
+  it('shows days and minutes, then hours to seconds, then minutes and seconds', () => {
+    expect(countdown(((2 * 24 + 4) * 60 + 12) * 60000)).toBe('2d 4h 12m')
+    expect(countdown(((4 * 60 + 12) * 60 + 5) * 1000)).toBe('4h 12m 05s')
+    expect(countdown((12 * 60 + 5) * 1000)).toBe('12m 05s')
+    expect(countdown(-5000)).toBe('0m 00s')
+  })
+
+  it('dayStart is local midnight', () => {
+    expect(dayStart(WEEK[0])).toBe(MON)
+    expect(dayStart(WEEK[6], 1)).toBe(new Date(2026, 0, 12).getTime())
+  })
+})
+
+describe('cancelledDropFor', () => {
+  const drawn = drawDrop(deriveBag([], 'seed0'), 'c1', 3)
+  const cancelled = mk({ id: 'c1', kind: 'summon', muscles: drawn.muscles, exerciseIds: drawn.exerciseIds, openedAt: at(0, 9), deleted: true })
+  const opts = { today: WEEK[0] }
+
+  it('brings back the newest cancelled drop of the same kind', () => {
+    const older = { ...cancelled, id: 'c0', openedAt: at(0, 8) }
+    expect(cancelledDropFor([older, cancelled], [], 'summon', opts)?.id).toBe('c1')
+    expect(cancelledDropFor([cancelled], [], 'focus', opts)).toBeUndefined()
+    expect(cancelledDropFor([cancelled], [], 'summon', { ...opts, focus: 'chest' })).toBeUndefined()
+  })
+
+  it('not once another drop cleared after it, or once it finished', () => {
+    expect(cancelledDropFor([cancelled], [mk({ id: 'z', clearedAt: at(0, 10) })], 'summon', opts)).toBeUndefined()
+    expect(cancelledDropFor([cancelled], [mk({ id: 'z', clearedAt: at(0, 8) })], 'summon', opts)?.id).toBe('c1')
+    expect(cancelledDropFor([{ ...cancelled, partial: true }], [], 'summon', opts)).toBeUndefined()
+  })
+
+  it('a scheduled drop only on its own day', () => {
+    const s = { ...cancelled, kind: 'scheduled' as const }
+    expect(cancelledDropFor([s], [], 'scheduled', opts)?.id).toBe('c1')
+    expect(cancelledDropFor([s], [], 'scheduled', { today: WEEK[1] })).toBeUndefined()
+  })
+
+  it('not when an exercise no longer fits your gear', () => {
+    expect(cancelledDropFor([cancelled], [], 'summon', { ...opts, gear: [] })).toBeUndefined()
   })
 })
