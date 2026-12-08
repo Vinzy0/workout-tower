@@ -91,7 +91,7 @@ export function DropReveal() {
     setBusy(true)
     haptics.tap()
     const undo = await cancelDrop(drop.id)
-    toast('Drop cancelled', 5000, { label: 'Undo', onClick: () => void undo() })
+    toast(drop.kind === 'scheduled' ? 'Drop cancelled' : 'Drop unsummoned', 5000, { label: 'Undo', onClick: () => void undo() })
     nav('/', { replace: true })
   }
 
@@ -202,7 +202,7 @@ export function DropReveal() {
       {phase === 'end' && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="mt-3 flex shrink-0 items-start gap-2">
           <button disabled={busy} onClick={cancel} className="btn-soft h-14 px-5 text-base">
-            Cancel
+            {drop.kind === 'scheduled' ? 'Cancel' : 'Unsummon'}
           </button>
           <button disabled={busy} onClick={start} className="btn-primary chunky h-14 flex-1 text-base">
             Start

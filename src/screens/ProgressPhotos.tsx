@@ -38,64 +38,59 @@ function useProgressCamera() {
   return { busy, capture, error, setError }
 }
 
-/** Home header: a small camera button with a butter dot while this month's photo is due. Tap for take or skip. */
-export function MonthlyPhotoButton({ month }: { month: string }) {
+/** True while this month's progress photo is neither taken nor skipped. */
+export function useMonthlyPhotoDue(month: string) {
   const id = progressPhotoId(month)
-  const skipKey = `progressPhotoSkipped:${month}`
-  const visible = useLiveQuery(async () => {
-    const [hasPhoto, skipped] = await Promise.all([storage.hasPhoto(id), storage.getKv<boolean>(skipKey)])
+  return useLiveQuery(async () => {
+    const [hasPhoto, skipped] = await Promise.all([storage.hasPhoto(id), storage.getKv<boolean>(`progressPhotoSkipped:${month}`)])
     return showMonthlyPhoto(hasPhoto, skipped)
-  }, [id, skipKey])
-  const [open, setOpen] = useState(false)
+  }, [id, month])
+}
+
+/** Profile: this month's photo prompt, shown only while it is due. */
+function MonthlyPhotoPrompt({ month }: { month: string }) {
+  const id = progressPhotoId(month)
+  const due = useMonthlyPhotoDue(month)
   const [skipping, setSkipping] = useState(false)
   const { busy, capture, error } = useProgressCamera()
 
   const skip = async () => {
     setSkipping(true)
     try {
-      await storage.setKv(skipKey, true)
-      setOpen(false)
+      await storage.setKv(`progressPhotoSkipped:${month}`, true)
     } catch {
       setSkipping(false)
       toast('Could not skip this month. Try again.')
     }
   }
 
-  if (!visible) return null
+  if (!due) return null
   return (
-    <>
-      <button
-        type="button"
-        aria-label="Monthly photo due"
-        onClick={() => {
-          haptics.tap()
-          setOpen(true)
-        }}
-        className="press row relative grid size-11 shrink-0 place-items-center"
-      >
-        <Camera size={20} />
-        <span aria-hidden className="absolute top-2 right-2 size-2 rounded-full bg-attention-chip" />
-      </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Monthly photo">
-        <p className="text-sm font-semibold text-muted">One photo a month, so you can see the change.</p>
+    <div className="row mb-3 p-4">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-attention text-on-pastel">
+          <Camera size={22} weight="duotone" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="font-extrabold">{monthLabel(id)} photo</p>
+          <p className="text-xs font-semibold text-muted">One a month, so you can see the change</p>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2">
         <button
           type="button"
-          className="btn-primary chunky mt-4 h-14 w-full text-base disabled:opacity-60"
+          className="btn-primary chunky h-11 flex-1 text-sm disabled:opacity-60"
           disabled={busy || skipping}
-          onClick={async () => {
-            if (!(await capture(id))) return
-            setOpen(false)
-            toast('Progress photo saved')
-          }}
+          onClick={async () => { if (await capture(id)) toast('Progress photo saved') }}
         >
           {busy ? 'Taking photo…' : 'Take photo'}
         </button>
-        <button type="button" className={`${linkButton} mt-2 mb-2 h-12 w-full text-muted`} disabled={busy || skipping} onClick={skip}>
+        <button type="button" className={`${linkButton} h-11`} disabled={busy || skipping} onClick={skip}>
           Skip this month
         </button>
-        {error && <p role="status" className="pb-2 text-sm font-bold text-error">{error}</p>}
-      </Sheet>
-    </>
+      </div>
+      {error && <p role="status" className="mt-2 text-sm font-bold text-error">{error}</p>}
+    </div>
   )
 }
 
@@ -147,6 +142,7 @@ export function ProgressPhotos() {
   return (
     <section>
       <h2 ref={heading} tabIndex={-1} className="mb-1 text-base">Progress photos</h2>
+      <MonthlyPhotoPrompt key={monthKey(Date.now())} month={monthKey(Date.now())} />
       {thumbs && (
         <p className="mb-2 text-xs font-semibold text-muted">
           {ids.length > 0 ? 'Select two to compare. Press and hold a photo to delete.' : 'Your monthly photos will appear here.'}

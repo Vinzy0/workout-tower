@@ -172,6 +172,10 @@ button { cursor: pointer; }
 }
 .shake { animation: shake .45s ease-in-out; }
 
+/* Battle sprites breathe in two pixel steps (game art, so a gentle loop is fine). */
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.bob { animation: bob 1.6s steps(2, jump-none) infinite; }
+
 } /* end components layer */
 
 @media (prefers-reduced-motion: reduce) {
