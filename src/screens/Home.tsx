@@ -30,6 +30,7 @@ import {
 import type { DropKind, Muscle, Session } from '../core/types'
 import { cancelDrop, createPreset, daysAgo, discardUnfinished, openDrop, startSession } from '../data'
 import { haptics } from '../platform/haptics'
+import { notifications } from '../platform/notifications'
 import { storage } from '../platform/storage'
 import { getDriveState } from '../sync'
 import { useMonthlyPhotoDue } from './ProgressPhotos'
@@ -50,6 +51,7 @@ export function Home() {
   const settings = useLiveQuery(storage.getSettings)
   // An installed PWA resumes from memory, so refresh "now" when it comes back (week rollover).
   const [now, setNow] = useState(Date.now)
+  useEffect(() => void notifications.askOnce(), [])
   useEffect(() => {
     const wake = () => document.visibilityState === 'visible' && setNow(Date.now())
     document.addEventListener('visibilitychange', wake)
@@ -192,7 +194,7 @@ export function Home() {
             Summon a drop
           </button>
         )}
-        <div className={`mt-3 grid gap-2 ${status.kind === 'waiting' ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        <div className="mt-2.5 flex gap-1.5">
           {status.kind === 'waiting' && <ActionButton icon={Cube} label="Summon" onClick={() => newDrop('summon')} />}
           <ActionButton icon={Crosshair} label="Focus" onClick={() => setFocusOpen(true)} />
           <ActionButton icon={Barbell} label={freeDraft ? 'Resume' : 'Workouts'} onClick={() => setStartOpen(true)} />
@@ -260,7 +262,7 @@ export function Home() {
   )
 }
 
-/** A quiet secondary action under the main one: icon over a short label. */
+/** A small pill under the drop: the drop stays the main thing. */
 function ActionButton({ icon: Icon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
   return (
     <button
@@ -268,9 +270,9 @@ function ActionButton({ icon: Icon, label, onClick }: { icon: Icon; label: strin
         haptics.tap()
         onClick()
       }}
-      className="btn-soft h-14 flex-col gap-0.5 px-1 text-xs text-muted"
+      className="btn-soft h-9 min-h-9 min-w-0 flex-1 gap-1 rounded-full px-2 text-xs text-muted"
     >
-      <Icon size={20} weight="bold" className="hop text-text" aria-hidden />
+      <Icon size={15} weight="bold" className="hop shrink-0 text-text" aria-hidden />
       {label}
     </button>
   )

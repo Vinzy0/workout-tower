@@ -13,7 +13,6 @@ import type { Entry, Exercise, Session, Unit } from '../core/types'
 import { equipmentOf, fmtWeight, REPS, repUnitOf, toDisplay, toKg, weightLabel, weightValues } from '../core/units'
 import { finishSession, nextSet } from '../data'
 import { haptics } from '../platform/haptics'
-import { notifications } from '../platform/notifications'
 import { storage } from '../platform/storage'
 import { syncAfterWorkout } from '../sync'
 
@@ -58,7 +57,7 @@ export function Workout() {
     finishing.current = true
     setSaving(true)
     try {
-      if (await finishSession(s)) void notifications.afterDropCleared()
+      await finishSession(s)
       haptics.success()
       syncAfterWorkout() // runs inside this tap so a token refresh is allowed
       nav(`/done/${s.id}`, { replace: true })

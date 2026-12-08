@@ -7,11 +7,15 @@
     <string name="widget_open">Open Tower</string>
     <string name="widget_view_drops">View your drops</string>
     <string name="widget_waiting">Drop waiting</string>
-    <string name="widget_expires">Expires at midnight</string>
+    <string name="widget_expires">%1$dh left to clear it</string>
+    <string name="widget_expires_soon">Under an hour left</string>
     <string name="widget_cleared">Drop cleared</string>
     <string name="widget_next">Next drop %1$s</string>
+    <string name="widget_next_tomorrow">Next drop tomorrow</string>
+    <string name="widget_more">%1$d more to keep the streak</string>
     <string name="widget_streak">%1$d week streak</string>
     <string name="widget_week">%1$d of %2$d this week</string>
+    <string name="widget_preview_expires">6h left to clear it</string>
     <string name="widget_preview_week">2 of 3 this week</string>
     <string name="widget_description">Today\'s drop and your week at a glance</string>
 </resources>

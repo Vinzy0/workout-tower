@@ -174,6 +174,18 @@ function NotificationSettings({ settings }: { settings: Settings }) {
           className="tabular min-h-11 rounded-xl bg-surface-hover px-2 focus-visible:outline-2 focus-visible:outline-text"
         />
       </label>
+      <div className="mt-2">
+        <Segmented
+          options={['Lots', 'Drops only'] as const}
+          value={settings.reminders === 'drops' ? 'Drops only' : 'Lots'}
+          onChange={(v) => storage.putSettings({ ...settings, reminders: v === 'Lots' ? 'lots' : 'drops' })}
+        />
+        <p className="mt-1.5 text-xs font-semibold text-muted">
+          {settings.reminders === 'drops'
+            ? 'One reminder when a drop lands.'
+            : 'Drop follow-ups through the day, weekly pace, and a nudge after 2 days off.'}
+        </p>
+      </div>
       {granted === false && (
         <div className="row mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5">
           <p className="text-sm font-bold text-muted">Notifications are off</p>

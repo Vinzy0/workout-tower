@@ -471,7 +471,10 @@ function Unit({
           className={`${reduce ? '' : 'bob'} ${stunned || tired ? 'grayscale' : ''} transition-[filter] duration-150`}
           style={{ animationDelay: `${bob * -0.4}s` }}
         >
-          <Sprite layers={layers} scale={scale} />
+          {/* Sprites are drawn facing right; the enemy mirrors so it faces the party. Own wrapper: .bob owns transform. */}
+          <div className={enemy ? '-scale-x-100' : undefined}>
+            <Sprite layers={layers} scale={scale} />
+          </div>
         </div>
         {/* A soft shadow ties the sprite to the ground. */}
         <span aria-hidden className="-mt-2 h-2 rounded-[50%] bg-black/40" style={{ width: 18 * scale }} />

@@ -103,6 +103,7 @@ export type Settings = {
   gear?: Gear[] // owned gear; missing = GEAR (all owned)
   dropSeed?: string // 16 hex chars, created on first launch (storage.ensureDropSeed), synced
   notifyAt?: string // local HH:MM, defaults to 07:30
+  reminders?: 'lots' | 'drops' // extra nudges (drop follow-ups, weekly pace, idle days); missing = lots
   widgetRegistered?: boolean // records the first successful Android widget registration
   chillNudgeHiddenUntil?: number // "Ready for Steady?" tile stays hidden until then (ms)
   team?: { picks?: Partial<Record<Role, string>>; order?: Role[] }

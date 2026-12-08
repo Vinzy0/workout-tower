@@ -52,12 +52,22 @@ public class DropWidget extends AppWidgetProvider {
                     if (relativeDay == 0) {
                         look = cleared ? CLEARED : WAITING;
                         title = context.getString(cleared ? R.string.widget_cleared : R.string.widget_waiting);
-                        if (!cleared) subtitle = context.getString(R.string.widget_expires);
+                        if (!cleared) {
+                            // Drops expire at local midnight. The widget refreshes every 30 minutes, so whole hours are honest.
+                            int hoursLeft = 24 - Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+                            subtitle = hoursLeft <= 1
+                                    ? context.getString(R.string.widget_expires_soon)
+                                    : context.getString(R.string.widget_expires, hoursLeft);
+                        }
                         break;
                     }
                     if (relativeDay > 0 && !cleared) {
-                        String weekday = new SimpleDateFormat("EEE", Locale.US).format(dayFormat.parse(day));
-                        title = context.getString(R.string.widget_next, weekday);
+                        Calendar tomorrow = Calendar.getInstance();
+                        tomorrow.add(Calendar.DAY_OF_MONTH, 1);
+                        title = day.equals(dayFormat.format(tomorrow.getTime()))
+                                ? context.getString(R.string.widget_next_tomorrow)
+                                : context.getString(R.string.widget_next,
+                                        new SimpleDateFormat("EEE", Locale.US).format(dayFormat.parse(day)));
                         break;
                     }
                 }
@@ -68,6 +78,8 @@ public class DropWidget extends AppWidgetProvider {
                     // Written before this Monday: nothing is done in the new week yet.
                     boolean thisWeek = monday(state.optLong("updatedAt")) == monday(System.currentTimeMillis());
                     done = thisWeek ? week.getInt("done") : 0;
+                    // A quiet day still nags while the week is short.
+                    if (look == REST && done < goal) subtitle = context.getString(R.string.widget_more, goal - done);
                 }
             } catch (JSONException | ParseException error) {
                 Log.w("DropWidget", "Could not read widget state", error);
