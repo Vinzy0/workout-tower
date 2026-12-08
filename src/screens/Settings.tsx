@@ -33,7 +33,9 @@ export function SettingsSections() {
   return (
     <div className="space-y-6">
       <ProgressPhotos />
-      <SeasonSection settings={settings} />
+      {/* Backup first: it is what keeps workouts safe across reinstalls. */}
+      <BackupSection />
+      {auth.available && <DriveSection />}
       <Section title="Mode" hint={`${MODE_NOTE[modeOf(next)]}.${next !== cur ? ' Starts Monday.' : ''}`}>
         <Segmented options={MODES} value={modeOf(next)} format={(m) => MODE_LABEL[m]} onChange={(m) => goalOf(m) !== next && storage.setGoal(goalOf(m))} />
       </Section>
@@ -89,9 +91,7 @@ export function SettingsSections() {
         />
       </Section>
 
-      {auth.available && <DriveSection />}
-
-      <BackupSection />
+      <SeasonSection settings={settings} />
 
       <Section title="Delete all data" hint="Removes every workout, photo, your tower and profile from this app. Backup files in Documents/Tower are not touched.">
         <button onClick={deleteEverything} className="row press h-12 w-full font-extrabold text-error">
