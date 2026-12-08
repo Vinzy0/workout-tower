@@ -1,17 +1,19 @@
 import { ask } from '../components/ask'
-import { CaretLeft, Check, Plus, Trash } from '@phosphor-icons/react'
+import { ArrowsClockwise, CaretLeft, Check, Plus, Trash } from '@phosphor-icons/react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ExerciseCard } from '../components/ExerciseCard'
+import { Sheet } from '../components/Sheet'
+import { swapOptions } from '../core/drops'
 import { toast } from '../components/toast'
 import { groupColor } from '../core/library'
 import { EquipmentGlyph } from '../components/ExerciseIcon'
 import { ValueCard } from '../components/ValueCard'
 import type { Entry, Exercise, Session, Unit } from '../core/types'
 import { equipmentOf, fmtWeight, REPS, repUnitOf, toDisplay, toKg, weightLabel, weightValues } from '../core/units'
-import { finishSession, nextSet } from '../data'
+import { finishSession, nextSet, swapInDrop } from '../data'
 import { haptics } from '../platform/haptics'
 import { storage } from '../platform/storage'
 import { syncAfterWorkout } from '../sync'
@@ -26,6 +28,8 @@ export function Workout() {
   const unit = settings?.unit ?? 'kg'
   const picker = settings?.picker
   const presetName = useLiveQuery(async () => (stored ? (await storage.getPreset(stored.presetId))?.name : undefined), [stored?.presetId])
+  const drop = useLiveQuery(async () => (stored?.dropId ? storage.getDrop(stored.dropId) : undefined), [stored?.dropId])
+  const [swapFor, setSwapFor] = useState<string | null>(null)
   const [s, setS] = useState<Session | null>(null)
   const [sel, setSel] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -40,6 +44,7 @@ export function Workout() {
   if (!s || !exercises || !history) return null
   const byId = new Map(exercises.map((e) => [e.id, e]))
   const doneCount = s.entries.filter((e) => e.done).length
+  const allDone = s.entries.length > 0 && doneCount === s.entries.length
 
   const update = (fn: (s: Session) => Session) => {
     if (finishing.current) return
@@ -68,6 +73,20 @@ export function Workout() {
     }
   }
 
+  // Swap a drop exercise not done yet for another of the same muscle that your gear allows.
+  const optionsFor = (id: string) => (drop ? swapOptions(id, drop.exerciseIds, settings?.gear) : [])
+  const swap = async (toId: string) => {
+    const fromId = swapFor
+    setSwapFor(null)
+    if (!drop || !fromId) return
+    const ex = await swapInDrop(drop.id, fromId, toId)
+    if (!ex) return
+    haptics.tap()
+    const entry: Entry = { exerciseId: toId, sets: [nextSet(history, ex, { exerciseId: toId, sets: [], done: false }, unit)], done: false }
+    update((x) => ({ ...x, entries: x.entries.map((e) => (e.exerciseId === fromId ? entry : e)) }))
+    setSel(toId)
+  }
+
   const discard = async () => {
     if (!(await ask('Discard this workout?', 'Discard'))) return
     await storage.deleteSession(s.id)
@@ -94,6 +113,7 @@ export function Workout() {
         unit={unit}
         history={history}
         onChange={(fn) => updateEntry(ex.id, fn)}
+        onSwap={!entry.done && optionsFor(ex.id).length ? () => setSwapFor(ex.id) : undefined}
         onDone={(done) => {
           updateEntry(ex.id, (e) => ({ ...e, done }))
           if (done) {
@@ -142,19 +162,36 @@ export function Workout() {
       )}
 
       <div className="safe-bottom px-[18px] pt-2">
-        <button onClick={finish} disabled={saving} className="btn-primary chunky h-14 w-full text-base">
-          {saving ? 'Saving…' : 'Finish workout'}
-        </button>
-        <button
-          onClick={() => {
-            toast(s.dropId ? 'Saved. Resume from Home.' : 'Saved. Resume from Workouts on Home.')
-            nav('/')
-          }}
-          className="btn-soft mt-1 h-11 w-full text-sm text-muted"
-        >
-          Leave and keep draft
-        </button>
+        {/* Finish shows only once every exercise is done, so it can't be hit by accident mid-workout. */}
+        {allDone && (
+          <button onClick={finish} disabled={saving} className="btn-primary chunky mb-1 h-14 w-full text-base">
+            {saving ? 'Saving…' : 'Finish workout'}
+          </button>
+        )}
+        <div className="flex justify-center">
+          <button
+            onClick={() => {
+              toast(s.dropId ? 'Saved. Resume from Home.' : 'Saved. Resume from Workouts on Home.')
+              nav('/')
+            }}
+            className="btn-soft pill"
+          >
+            Leave for now
+          </button>
+        </div>
       </div>
+
+      <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title={`Swap ${swapFor ? (byId.get(swapFor)?.name ?? '') : ''}`}>
+        <div className="min-h-0 space-y-1.5 overflow-y-auto pb-2">
+          {swapFor && optionsFor(swapFor).map((o) => (
+            <button key={o.id} onClick={() => swap(o.id)} className="row press flex w-full items-center gap-3 px-4 py-3.5 text-left">
+              <span className="min-w-0 flex-1 truncate text-base font-extrabold">{o.name}</span>
+              {o.compound && <span className="text-xs font-bold text-muted">Compound</span>}
+            </button>
+          ))}
+        </div>
+        <p className="py-3 text-center text-xs font-semibold text-muted">Same muscle, only what your equipment allows.</p>
+      </Sheet>
     </div>
   )
 }
@@ -265,6 +302,7 @@ function SetEditor({
   history,
   onChange,
   onDone,
+  onSwap,
 }: {
   ex: Exercise
   entry: Entry
@@ -272,6 +310,7 @@ function SetEditor({
   history: Session[]
   onChange: (fn: (e: Entry) => Entry) => void
   onDone: (done: boolean) => void
+  onSwap?: () => void
 }) {
   const values = useMemo(() => weightValues(ex.stepSize, unit), [ex.stepSize, unit])
   const reduce = useReducedMotion()
@@ -296,6 +335,11 @@ function SetEditor({
     <motion.div initial={reduce ? false : { opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }} className="pb-4">
       <div className="pt-1 pb-3">
         <ExerciseCard id={ex.id} ex={ex} sessions={history} unit={unit} />
+        {onSwap && (
+          <button onClick={onSwap} className="btn-soft pill mt-2">
+            <ArrowsClockwise size={15} weight="bold" aria-hidden /> Swap exercise
+          </button>
+        )}
       </div>
 
       {entry.sets.length > 1 && (

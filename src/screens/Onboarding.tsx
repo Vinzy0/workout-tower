@@ -175,12 +175,12 @@ export function Onboarding() {
         {sc.cta}
       </button>
       {step === 0 && (
-        <button onClick={restore} className="btn-soft mt-1 h-12 w-full text-sm">
+        <button onClick={restore} className="btn-soft pill mx-auto mt-1 flex">
           Have a backup? Restore it
         </button>
       )}
       {step === STEPS - 1 && (
-        <button onClick={() => finish(false)} className="btn-soft mt-1 h-12 w-full text-sm text-muted">
+        <button onClick={() => finish(false)} className="btn-soft pill mx-auto mt-1 flex">
           Later, take me to my tower
         </button>
       )}

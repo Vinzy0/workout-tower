@@ -1,4 +1,4 @@
-import { poolFor, type LibraryExercise } from './library'
+import { libraryExercise, poolFor, type LibraryExercise } from './library'
 import { COMBOS } from './muscles'
 import { pick, rng, shuffle } from './rng'
 import { performed } from './stats'
@@ -262,6 +262,32 @@ export function dropOutcome(drop: Pick<Drop, 'exerciseIds'>, s: Session) {
 /** The drop once its session is finished: cleared, or partial (counts for the tower, no loot). */
 export function finishDrop(drop: Drop, s: Session, now: number): Drop {
   return dropOutcome(drop, s).cleared ? { ...drop, clearedAt: now } : { ...drop, partial: true }
+}
+
+export const REOPEN_MS = 60 * 60 * 1000
+
+/**
+ * The finished workout you can still put back in progress, if any: the latest lifting workout,
+ * finished under an hour ago, or a drop ended early in the last day. A workout in progress blocks it
+ * only once something in it is done; an untouched one is replaced.
+ */
+export function reopenable<S extends Pick<Session, 'id' | 'date' | 'finished' | 'deleted' | 'kind' | 'dropId'> & { entries?: Pick<Session['entries'][number], 'done'>[] }>(
+  sessions: readonly S[],
+  drops: readonly Pick<Drop, 'id' | 'partial' | 'deleted' | 'clearedAt'>[],
+  now: number,
+): S | undefined {
+  if (sessions.some((s) => !s.finished && !s.deleted && s.entries?.some((e) => e.done))) return
+  const last = sessions.filter((s) => s.finished && !s.deleted && s.kind !== 'cardio').sort((a, b) => b.date - a.date)[0]
+  if (!last || last.date > now) return
+  if (now - last.date < REOPEN_MS) return last
+  const drop = last.dropId ? drops.find((d) => d.id === last.dropId && !d.deleted) : undefined
+  return drop?.partial && now - last.date < 24 * REOPEN_MS ? last : undefined
+}
+
+/** What a drop exercise can be swapped for: the same muscle, your gear, not already in the drop. */
+export function swapOptions(exerciseId: string, dropExerciseIds: readonly string[], gear: Gear[] = GEAR): LibraryExercise[] {
+  const lib = libraryExercise(exerciseId)
+  return lib ? poolFor(lib.muscle, gear).filter((e) => !dropExerciseIds.includes(e.id)) : []
 }
 
 export function outcomeLine({ done, total, cleared }: { done: number; total: number; cleared: boolean }): string {

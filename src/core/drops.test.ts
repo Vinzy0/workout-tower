@@ -10,6 +10,8 @@ import {
   dropHeadline,
   dropOutcome,
   dropSize,
+  reopenable,
+  swapOptions,
   dropStatus,
   finishDrop,
   focusOptions,
@@ -532,5 +534,41 @@ describe('cancelledDropFor', () => {
 
   it('not when an exercise no longer fits your gear', () => {
     expect(cancelledDropFor([cancelled], [], 'summon', { ...opts, gear: [] })).toBeUndefined()
+  })
+})
+
+describe('reopenable', () => {
+  const H = 3600000
+  const now = new Date(2026, 0, 7, 20).getTime()
+  const done = (id: string, date: number, extra = {}) => ({ id, date, finished: true, ...extra })
+
+  it('offers the latest lifting workout for an hour, never cardio', () => {
+    const sessions = [done('a', now - 3 * H), done('b', now - 30 * 60000), done('c', now - 10 * 60000, { kind: 'cardio' as const })]
+    expect(reopenable(sessions, [], now)?.id).toBe('b')
+    expect(reopenable(sessions, [], now + H)).toBeUndefined()
+  })
+
+  it('keeps a drop ended early reopenable for a day', () => {
+    const sessions = [done('a', now - 3 * H, { dropId: 'd' })]
+    expect(reopenable(sessions, [{ id: 'd', partial: true }], now)?.id).toBe('a')
+    expect(reopenable(sessions, [{ id: 'd', clearedAt: now - 3 * H }], now)).toBeUndefined()
+    expect(reopenable(sessions, [{ id: 'd', partial: true }], now + 20 * H)?.id).toBe('a')
+    expect(reopenable(sessions, [{ id: 'd', partial: true }], now + 22 * H)).toBeUndefined()
+  })
+
+  it('is off once the workout in progress has something done, not before', () => {
+    const sessions = [done('a', now - 60000)]
+    const draft = (d: boolean) => ({ id: 'b', date: now, finished: false, entries: [{ done: d }] })
+    expect(reopenable([...sessions, draft(false)], [{ id: 'x' }], now)?.id).toBe('a')
+    expect(reopenable([...sessions, draft(true)], [{ id: 'x' }], now)).toBeUndefined()
+  })
+})
+
+describe('swapOptions', () => {
+  it('offers the same muscle only, minus what the drop already has and what the gear rules out', () => {
+    const opts = swapOptions('lib-db-fly', ['lib-db-fly'], ['dumbbells'])
+    expect(opts.length).toBeGreaterThan(0)
+    expect(opts.every((e) => e.muscle === 'chest' && e.id !== 'lib-db-fly' && e.needs.every((g) => g === 'dumbbells'))).toBe(true)
+    expect(swapOptions('custom-id', [], ['dumbbells'])).toEqual([])
   })
 })
